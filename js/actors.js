@@ -91,38 +91,46 @@ function buildFist(mat) {
   return g;
 }
 
-// The player's own paddle, fist and forearm.
+// The player's own paddle and the hand that holds it, ending in a short wristband.
+const WRIST_BEND = Math.cos(48 * Math.PI / 180);
 export class PlayerView {
   constructor(scene) {
     this.paddle = buildPaddle(); scene.add(this.paddle);
-    this.skin = std(SKIN, 0.62);
-    this.fist = buildFist(this.skin); this.fist.position.y = -PADDLE.halfLen - PADDLE.handle * 0.55; this.paddle.add(this.fist);
-    this.arm = limb([[0, 0.026], [0.12, 0.027], [0.4, 0.036], [0.75, 0.045], [1, 0.041]], this.skin, 18);
-    this.upper = limb([[0, 0.041], [0.3, 0.043], [0.65, 0.046], [1, 0.046]], this.skin, 18);
-    this.sleeve = limb([[0.5, 0.045], [0.5, 0.057], [0.56, 0.059], [1, 0.064]], std(0xe4e8ea, 0.9), 20);
-    this.joint = new THREE.Mesh(new THREE.SphereGeometry(0.0425, 18, 14), this.skin); this.joint.castShadow = true;
-    this.shoulder = new V3(); this.pole = new V3(); this.snap = new V3();
-    this.band = limb([[0.05, 0.0], [0.05, 0.031], [0.06, 0.033], [0.14, 0.034], [0.15, 0.032], [0.15, 0.0]], std(0xf2f2ee, 0.95), 18);
-    scene.add(this.arm, this.band, this.upper, this.sleeve, this.joint);
-    this.parts = [this.paddle, this.arm, this.band, this.upper, this.sleeve, this.joint];
-    shade(this.fist);
-    this.wrist = new V3(); this.elbow = new V3(); this.fade = 1;
+    const skin = std(SKIN, 0.62), band = std(0xf2f2ee, 0.95);
+    this.fist = buildFist(skin); this.fist.position.y = -PADDLE.halfLen - PADDLE.handle * 0.55; this.paddle.add(this.fist);
+    // Heel of the hand, wrist and band share one direction, starting inside the palm.
+    this.wrist = new THREE.Group(); this.paddle.add(this.wrist);
+    const part = pts => new THREE.LatheGeometry(pts.map(([y, r]) => new THREE.Vector2(r, y)), 24);
+    const flat = m => { m.scale.set(1, 1, 0.84); this.wrist.add(m); };
+    flat(new THREE.Mesh(part([[-0.012, 0], [-0.008, 0.018], [0.004, 0.028], [0.02, 0.0305], [0.036, 0.0275], [0.052, 0.0255], [0.075, 0.026]]), skin));
+    flat(new THREE.Mesh(part([[0.054, 0.024], [0.055, 0.0295], [0.059, 0.0315], [0.078, 0.0325], [0.1, 0.0325], [0.106, 0.031], [0.11, 0.027], [0.112, 0.018], [0.1125, 0]]), band));
+    shade(this.fist); shade(this.wrist);
+    this.dir = new V3(0, -1, 0); this.aim = new V3(); this.axis = new V3(); this.snap = new V3(); this.fade = 1;
   }
-  set visible(v) { for (const m of this.parts) m.visible = v; }
+  set visible(v) { this.paddle.visible = v; }
   update(real, body, hand, fade, dt) {
     // After a near miss that counts, the drawn paddle meets the ball and eases back.
     this.snap.multiplyScalar(Math.exp(-dt * 13));
     const pose = { ...real, p: { x: real.p.x + this.snap.x, y: real.p.y + this.snap.y, z: real.p.z + this.snap.z } };
     applyPose(this.paddle, pose);
-    this.fist.scale.x = hand;
-    const k = PADDLE.halfLen + PADDLE.handle * 0.62;
-    this.wrist.set(pose.p.x - pose.u.x * k + pose.w.x * -0.02 * hand, pose.p.y - pose.u.y * k + pose.w.y * -0.02 * hand, pose.p.z - pose.u.z * k + 0.03);
-    // The shoulder sits just outside the view; the elbow drops and opens outward.
-    this.shoulder.set(body.x + 0.27 * hand, 1.12, body.z + 0.14);
-    const L = Math.max(0.58, this.shoulder.distanceTo(this.wrist) * 0.53);
-    bend(this.wrist, this.shoulder, L, L, this.pole.set(0.55 * hand, -1, 0.1), this.elbow);
-    span(this.upper, this.elbow, this.shoulder); span(this.sleeve, this.elbow, this.shoulder); this.joint.position.copy(this.elbow);
-    span(this.arm, this.wrist, this.elbow); span(this.band, this.wrist, this.elbow);
+    this.fist.scale.set(hand * 1.12, 1.12, 1.12);
+    // The wrist points back to the player's shoulder and trails a fast swing a little,
+    // but never bends further from the handle than a real wrist does.
+    const u = this.axis.set(-pose.u.x, -pose.u.y, -pose.u.z), a = this.aim;
+    a.set(body.x + 0.3 * hand - pose.p.x, 1.05 - pose.p.y, body.z - pose.p.z).normalize();
+    a.x -= clamp(pose.v.x, -8, 8) * 0.03; a.y -= clamp(pose.v.y, -8, 8) * 0.03; a.normalize();
+    const c = a.dot(u);
+    if (c < WRIST_BEND) {
+      a.addScaledVector(u, -c);
+      if (a.lengthSq() < 1e-4) a.set(0, 0, 1).addScaledVector(u, -u.z);
+      a.normalize().multiplyScalar(Math.sqrt(1 - WRIST_BEND ** 2)).addScaledVector(u, WRIST_BEND);
+    }
+    // Into the paddle's own frame, eased so that the wrist never snaps.
+    const { u: U, w: W, n: N } = pose;
+    _d.set(-(a.x * W.x + a.y * W.y + a.z * W.z), a.x * U.x + a.y * U.y + a.z * U.z, a.x * N.x + a.y * N.y + a.z * N.z);
+    this.dir.lerp(_d, 1 - Math.exp(-dt * 18)).normalize();
+    this.wrist.position.set(0.013 * hand, this.fist.position.y - 0.022, -0.006);
+    this.wrist.quaternion.setFromUnitVectors(UP, this.dir);
     this.fade += (fade - this.fade) * Math.min(1, dt * 14);
     for (const m of this.paddle.userData.fade) m.opacity = this.fade;
   }
