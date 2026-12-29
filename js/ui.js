@@ -46,6 +46,8 @@ export class UI {
     s.addEventListener('input', () => { settings.sens = +s.value; show(); changed('sens'); });
     v.addEventListener('input', () => { settings.volume = +v.value; show(); changed('volume'); });
     v.addEventListener('change', () => changed('volumeDone'));
+    $(`input[name=follow][value="${settings.follow ? 'on' : 'off'}"]`).checked = true;
+    for (const r of document.querySelectorAll('input[name=follow]')) r.addEventListener('change', () => { settings.follow = r.value === 'on'; changed('follow'); });
     for (const r of document.querySelectorAll('input[name=hand]')) r.addEventListener('change', () => { settings.hand = +r.value; changed('hand'); });
   }
   practiceOptions() { return { type: $('input[name=type]:checked').value, pace: +$('input[name=pace]:checked').value }; }

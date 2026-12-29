@@ -1,7 +1,7 @@
 // The whole simulation, with no rendering or browser code, so it can be tested
 // headless. main.js feeds it input and listens to the events it emits.
-import { COURT, PHYS } from './constants.js';
-import { V, copy, clamp, smooth, lerp, mul } from './vec.js';
+import { COURT, PADDLE, PHYS } from './constants.js';
+import { V, copy, clamp, dot, mad, smooth, lerp, sub } from './vec.js';
 import { REACH, hitPaddle, makeBall, solveShot, stepBall } from './physics.js';
 import { PLANE, PlayerPaddle } from './paddle.js';
 import { Match, Rally, inCourt } from './rules.js';
@@ -9,6 +9,14 @@ import { AI } from './ai.js';
 
 const WALK = 4.3, ACCEL = 24, BRAKE = 30;
 const FEET = 0.12;
+// Forgiveness for the player's swing. It decides only whether a swing meets the
+// ball; the paddle angle, direction and speed of that swing still make the shot.
+const EASY = {
+  reach: 0.17,             // metres around the paddle that still count as a hit
+  early: 0.13,             // a swing this many seconds ago still counts
+  behind: 0.32,            // a late swing can still catch a ball this far past the paddle
+  swing: 1.3,              // slower than this is not a swing, just a held paddle
+};
 export const SERVE_Y = 0.8;
 export const MACHINE = V(0, 0.95, -6.1);
 
@@ -21,6 +29,7 @@ export class Game {
     this.ball = makeBall();
     this.ballOn = false;
     this.phase = 'idle'; this.mode = 'idle'; this.t = 0;
+    this.clock = 0; this.best = null; this.near = null; this.soft = 0; this.landing = null;
     this.match = null; this.rally = null; this.drill = null;
     this.hand = 1; this.volleyT = 9;
     this.onBall = (type, d) => this.ballEvent(type, d);
@@ -47,7 +56,7 @@ export class Game {
   get sx() { return this.mode === 'match' ? this.match.serveX : (this.drill && this.drill.sx) || 1; }
 
   beginPoint(first) {
-    this.phase = 'setup'; this.t = 0; this.ballOn = false; this.rally = null;
+    this.phase = 'setup'; this.t = 0; this.ballOn = false; this.rally = null; this.landing = null; this.near = null; this.soft = 0;
     const L = COURT.halfL, p = this.player;
     let to;
     if (this.playerServing) to = { x: this.sx * 1.25, z: L + 0.45 };
@@ -104,6 +113,7 @@ export class Game {
     this.rally = new Rally('ai', 1);
     this.rally.hits = 4; this.rally.last = 'ai'; this.sinceHit = 0;
     this.phase = 'rally'; this.t = 0;
+    this.predictLanding();
     this.out('feed', { p: copy(MACHINE) });
   }
 
@@ -112,14 +122,17 @@ export class Game {
     if (type === 'hit') {
       const inK = d.who === 'player' ? this.player.z < COURT.kitchen + FEET : this.ai.z > -COURT.kitchen - FEET;
       const over = !!r.result, volley = r.hits > 0 && r.bounces === 0;
-      if (!over) { r.hit(d.who, inK); this.volleyT = 0; }
-      if (d.who === 'player') { this.stats.hits++; this.stats.top = Math.max(this.stats.top, Math.hypot(d.out.x, d.out.y, d.out.z)); this.ai.watch(); }
+      if (!over && !d.again) { r.hit(d.who, inK); this.volleyT = 0; }
+      this.landing = null;
+      if (d.who === 'ai' && !over) this.predictLanding();
+      if (d.who === 'player' && !d.again && this.paddle.speed < EASY.swing) this.soft = 0.1;
+      if (d.who === 'player') { this.stats.hits += d.again ? 0 : 1; this.stats.top = Math.max(this.stats.top, Math.hypot(d.out.x, d.out.y, d.out.z)); this.ai.watch(); }
       else this.ai.afterHit();
       this.sinceHit = 0;
       this.out('hit', { ...d, volley });
     } else {
-      if (type === 'bounce') { if (!r.result && r.hits > 0) r.bounce(d.p); }
-      else if (!r.result) r.net();
+      if (type === 'bounce') { this.landing = null; if (!r.result && r.hits > 0) r.bounce(d.p); }
+      else { if (!r.result) r.net(); if (r.last === 'ai' && r.bounces === 0) this.recheck = true; }
       this.out(type, d);
     }
     this.checkResult();
@@ -144,6 +157,58 @@ export class Game {
       if (res.winner === 'player') { st.good++; st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0;
     }
     this.out('result', res);
+  }
+
+  // Would touching the ball in the air be a fault right now?
+  volleyFault() {
+    const r = this.rally;
+    return r.bounces === 0 && (r.hits <= 2 || this.player.z < COURT.kitchen + FEET);
+  }
+
+  // The strongest moment of the current or most recent swing.
+  trackSwing() {
+    const pd = this.paddle, b = this.best;
+    this.rising = pd.speed > (this.lastSpeed || 0) * 1.002; this.lastSpeed = pd.speed;
+    if (!b || this.clock - b.t > EASY.early || pd.speed >= b.speed) this.best = { t: this.clock, speed: pd.speed, pose: pd.pose };
+  }
+
+  // A swing that passes close to the ball, a little early or a little late,
+  // still hits it. Returns true while it is in charge of the contact.
+  easyHit() {
+    const r = this.rally, b = this.ball, best = this.best;
+    const push = r.last === 'player' && this.soft > 0;       // swinging on through a soft block
+    if (this.phase !== 'rally' || (r.last === 'player' && !push) || best.speed < EASY.swing || this.volleyFault()) { this.near = null; return false; }
+    const pose = this.paddle.pose, d = sub(b.p, pose.p);
+    const a = dot(d, pose.u), c = dot(d, pose.w), h = dot(d, pose.n);
+    const A = PADDLE.halfLen + EASY.reach, C = PADDLE.halfWid + EASY.reach;
+    const inside = Math.abs(a) < A && Math.abs(c) < C && h < 0.06 && h > -EASY.behind;
+    if (inside) this.near = { a, c, h, t: this.near ? this.near.t : this.clock };
+    const n = this.near;
+    if (!n) return true;
+    // While the swing is still speeding up, wait for it as long as the ball allows.
+    if (inside && this.rising && h > -EASY.behind * 0.7 && this.clock - n.t < 0.07) return true;
+    this.near = null; this.soft = 0;
+    const off = { a: n.a * PADDLE.halfLen / A * 0.75, c: n.c * PADDLE.halfWid / C * 0.75 };
+    const hit = hitPaddle(b, best.pose, off, 1, 0);
+    if (!hit.impact) return true;
+    // How far the drawn paddle has to move for the contact to look right.
+    const ga = n.a - clamp(n.a, -PADDLE.halfLen, PADDLE.halfLen), gc = n.c - clamp(n.c, -PADDLE.halfWid, PADDLE.halfWid);
+    const snap = mad(mad(mad(V(), pose.u, ga), pose.w, gc), pose.n, n.h - REACH);
+    this.ballEvent('hit', { p: copy(b.p), speed: hit.impact, q: hit.q, edge: 0, who: 'player', out: copy(b.v), snap, again: push });
+    return true;
+  }
+
+  // Where the ball will land on the player's side, for the marker on the court.
+  predictLanding() {
+    const b = { p: copy(this.ball.p), v: copy(this.ball.v), w: copy(this.ball.w) };
+    this.landing = null;
+    for (let i = 1, done = false; i < 900 && !done; i++) {
+      stepBall(b, PHYS.dt, [], (type, d) => {
+        if (type !== 'bounce' || done) return;
+        done = true;
+        if (d.p.z > 0) this.landing = { x: d.p.x, z: d.p.z, at: this.clock + i * PHYS.dt };
+      });
+    }
   }
 
   movePlayer(dt, input) {
@@ -175,11 +240,12 @@ export class Game {
   step(input) {
     const dt = PHYS.dt;
     if (this.phase === 'idle') return;
-    this.t += dt; this.volleyT += dt;
+    this.t += dt; this.volleyT += dt; this.clock += dt; this.soft -= dt;
     const pd = this.paddle;
     this.movePlayer(dt, input);
     pd.holdDepth = this.phase === 'serve' || this.phase === 'setup';
     pd.step(dt, input.target, this.player, V(this.player.vx, 0, this.player.vz));
+    this.trackSwing();
     if (this.mode === 'match') this.ai.update(dt, this);
 
     if (this.phase === 'setup' && this.t >= this.glide.dur) this.ready();
@@ -188,9 +254,11 @@ export class Game {
     else if (this.phase === 'waitFeed') { this.feedIn -= dt; if (this.feedIn <= 0) this.feed(); }
     else if (this.phase === 'rally' || this.phase === 'dead') {
       const r = this.rally, list = [];
-      if (r.hits > 0 && r.last !== 'player' && this.ball.p.z > -0.1) list.push({ prev: pd.prev, cur: pd.pose, who: 'player' });
+      const easy = r.hits > 0 && this.ball.p.z > 0 && this.easyHit();
+      if (!easy && r.hits > 0 && r.last !== 'player' && this.ball.p.z > -0.1) list.push({ prev: pd.prev, cur: pd.pose, who: 'player' });
       if (this.mode === 'match' && r.last !== 'ai' && (r.hits > 0 || r.server === 'ai')) list.push({ prev: this.ai.prev, cur: this.ai.pose, who: 'ai' });
       stepBall(this.ball, dt, list, this.onBall);
+      if (this.recheck) { this.recheck = false; this.predictLanding(); }     // clipped the net cord
       this.sinceHit = (this.sinceHit || 0) + dt;
       if (this.phase === 'rally') this.watchRally();
       else if (this.t > (this.mode === 'match' ? 2.3 : 1.3)) this.next();
@@ -215,9 +283,9 @@ export class Game {
     if (!this.armed || pd.vy < 0.7 || !(a.y <= b.p.y && c.y >= b.p.y)) return;
     const f = (b.p.y - a.y) / (c.y - a.y || 1);
     const dx = b.p.x - (a.x + (c.x - a.x) * f);
-    if (Math.abs(dx) > 0.14) { this.armed = false; return; }
+    if (Math.abs(dx) > 0.14 + EASY.reach * 0.7) { this.armed = false; return; }
     const pose = pd.pose;
-    const off = { a: dx * pose.u.x, c: dx * pose.w.x };
+    const o = dx * 0.5, off = { a: o * pose.u.x, c: o * pose.w.x };
     const hit = hitPaddle(b, pose, off, 1, 0);
     if (!hit.impact) return;
     this.phase = 'rally'; this.t = 0;

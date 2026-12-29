@@ -97,20 +97,31 @@ export class PlayerView {
     this.paddle = buildPaddle(); scene.add(this.paddle);
     this.skin = std(SKIN, 0.62);
     this.fist = buildFist(this.skin); this.fist.position.y = -PADDLE.halfLen - PADDLE.handle * 0.55; this.paddle.add(this.fist);
-    this.arm = limb([[0, 0.027], [0.12, 0.028], [0.35, 0.037], [0.7, 0.047], [1, 0.044]], this.skin, 18);
+    this.arm = limb([[0, 0.026], [0.12, 0.027], [0.4, 0.036], [0.75, 0.045], [1, 0.041]], this.skin, 18);
+    this.upper = limb([[0, 0.041], [0.3, 0.043], [0.65, 0.046], [1, 0.046]], this.skin, 18);
+    this.sleeve = limb([[0.5, 0.045], [0.5, 0.057], [0.56, 0.059], [1, 0.064]], std(0xe4e8ea, 0.9), 20);
+    this.joint = new THREE.Mesh(new THREE.SphereGeometry(0.0425, 18, 14), this.skin); this.joint.castShadow = true;
+    this.shoulder = new V3(); this.pole = new V3(); this.snap = new V3();
     this.band = limb([[0.05, 0.0], [0.05, 0.031], [0.06, 0.033], [0.14, 0.034], [0.15, 0.032], [0.15, 0.0]], std(0xf2f2ee, 0.95), 18);
-    scene.add(this.arm, this.band);
+    scene.add(this.arm, this.band, this.upper, this.sleeve, this.joint);
+    this.parts = [this.paddle, this.arm, this.band, this.upper, this.sleeve, this.joint];
     shade(this.fist);
     this.wrist = new V3(); this.elbow = new V3(); this.fade = 1;
   }
-  set visible(v) { this.paddle.visible = this.arm.visible = this.band.visible = v; }
-  update(pose, body, hand, fade, dt) {
+  set visible(v) { for (const m of this.parts) m.visible = v; }
+  update(real, body, hand, fade, dt) {
+    // After a near miss that counts, the drawn paddle meets the ball and eases back.
+    this.snap.multiplyScalar(Math.exp(-dt * 13));
+    const pose = { ...real, p: { x: real.p.x + this.snap.x, y: real.p.y + this.snap.y, z: real.p.z + this.snap.z } };
     applyPose(this.paddle, pose);
     this.fist.scale.x = hand;
     const k = PADDLE.halfLen + PADDLE.handle * 0.62;
     this.wrist.set(pose.p.x - pose.u.x * k + pose.w.x * -0.02 * hand, pose.p.y - pose.u.y * k + pose.w.y * -0.02 * hand, pose.p.z - pose.u.z * k + 0.03);
-    // The far end stays below and behind the view, so the arm never looks cut off.
-    this.elbow.set(body.x + 0.42 * hand + (this.wrist.x - body.x) * 0.2, 0.8, body.z + 0.12);
+    // The shoulder sits just outside the view; the elbow drops and opens outward.
+    this.shoulder.set(body.x + 0.27 * hand, 1.12, body.z + 0.14);
+    const L = Math.max(0.58, this.shoulder.distanceTo(this.wrist) * 0.53);
+    bend(this.wrist, this.shoulder, L, L, this.pole.set(0.55 * hand, -1, 0.1), this.elbow);
+    span(this.upper, this.elbow, this.shoulder); span(this.sleeve, this.elbow, this.shoulder); this.joint.position.copy(this.elbow);
     span(this.arm, this.wrist, this.elbow); span(this.band, this.wrist, this.elbow);
     this.fade += (fade - this.fade) * Math.min(1, dt * 14);
     for (const m of this.paddle.userData.fade) m.opacity = this.fade;
