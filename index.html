@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d2233">
+<title>Pickleball Madness</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23dcf02c'/%3E%3Cg fill='%23556010'%3E%3Ccircle cx='16' cy='8' r='2.2'/%3E%3Ccircle cx='9' cy='13' r='2.2'/%3E%3Ccircle cx='23' cy='13' r='2.2'/%3E%3Ccircle cx='16' cy='17' r='2.2'/%3E%3Ccircle cx='10' cy='22' r='2.2'/%3E%3Ccircle cx='22' cy='22' r='2.2'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="modulepreload" href="./lib/three.core.js">
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Pickleball court"></canvas>
+
+<div id="hud" hidden>
+  <div id="board">
+    <div class="row" data-side="player"><i></i><span>You</span><b>0</b></div>
+    <div class="row" data-side="ai"><i></i><span>Rival</span><b>0</b></div>
+  </div>
+  <div id="drill" hidden></div>
+  <button id="pauseBtn" type="button" aria-label="Pause">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+  </button>
+  <div id="call" role="status" aria-live="polite"><strong></strong><span></span></div>
+  <div id="hint"></div>
+  <div id="coach" hidden>
+    <div class="steps"></div><h3></h3><p></p>
+    <div class="foot"><em></em><button type="button" id="coachNext"></button></div>
+  </div>
+</div>
+
+<div id="shade" hidden>
+  <section id="menu" class="panel" hidden>
+    <h1>Pickleball<br><mark>Madness</mark></h1>
+    <nav>
+      <button type="button" class="primary" data-go="match">Play a match</button>
+      <button type="button" data-go="practice">Ball machine</button>
+      <button type="button" data-go="tutorial">Tutorial</button>
+      <button type="button" data-go="settings">Settings</button>
+    </nav>
+    <dl class="keys">
+      <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move</dd></div>
+      <div><dt>Mouse</dt><dd>Paddle and swing</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+    </dl>
+  </section>
+
+  <section id="practice" class="panel" hidden>
+    <h2>Ball machine</h2>
+    <fieldset data-opt="type"><legend>Shot</legend>
+      <label><input type="radio" name="type" value="mixed" checked><span>Mixed</span></label>
+      <label><input type="radio" name="type" value="forehand"><span>Forehand</span></label>
+      <label><input type="radio" name="type" value="backhand"><span>Backhand</span></label>
+      <label><input type="radio" name="type" value="drive"><span>Side to side</span></label>
+      <label><input type="radio" name="type" value="dink"><span>Dinks</span></label>
+      <label><input type="radio" name="type" value="volley"><span>Volleys</span></label>
+      <label><input type="radio" name="type" value="lob"><span>Lobs</span></label>
+      <label><input type="radio" name="type" value="serve"><span>My serve</span></label>
+    </fieldset>
+    <fieldset data-opt="pace"><legend>Pace</legend>
+      <label><input type="radio" name="pace" value="0.85" checked><span>Slow</span></label>
+      <label><input type="radio" name="pace" value="1"><span>Medium</span></label>
+      <label><input type="radio" name="pace" value="1.18"><span>Fast</span></label>
+    </fieldset>
+    <nav class="line"><button type="button" class="primary" data-go="startPractice">Start</button><button type="button" data-go="back">Back</button></nav>
+  </section>
+
+  <section id="settings" class="panel" hidden>
+    <h2>Settings</h2>
+    <label class="slide"><span>Mouse sensitivity</span><output id="sensOut"></output><input id="sens" type="range" min="0.8" max="2" step="0.05"></label>
+    <label class="slide"><span>Volume</span><output id="volOut"></output><input id="vol" type="range" min="0" max="1" step="0.05"></label>
+    <fieldset><legend>Paddle hand</legend>
+      <label><input type="radio" name="hand" value="-1"><span>Left</span></label>
+      <label><input type="radio" name="hand" value="1"><span>Right</span></label>
+    </fieldset>
+    <nav class="line"><button type="button" class="primary" data-go="back">Done</button></nav>
+  </section>
+
+  <section id="paused" class="panel" hidden>
+    <h2>Paused</h2>
+    <nav>
+      <button type="button" class="primary" data-go="resume">Resume</button>
+      <button type="button" data-go="restart">Restart</button>
+      <button type="button" data-go="settings">Settings</button>
+      <button type="button" data-go="menu">Main menu</button>
+    </nav>
+  </section>
+
+  <section id="over" class="panel" hidden>
+    <h2></h2>
+    <div class="final"><span>You</span><b></b><b></b><span>Rival</span></div>
+    <dl class="stats"></dl>
+    <nav><button type="button" class="primary" data-go="match">Play again</button><button type="button" data-go="menu">Main menu</button></nav>
+  </section>
+</div>
+
+<div id="boot">Setting up the court…</div>
+<noscript>Pickleball Madness needs JavaScript.</noscript>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

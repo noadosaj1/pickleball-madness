@@ -1,0 +1,236 @@
+import * as THREE from '../lib/three.module.js';
+import { COURT, PHYS } from './constants.js';
+import { clamp } from './vec.js';
+import { Game } from './game.js';
+import { EYE, fovFor, mouseToPlane } from './paddle.js';
+import { buildWorld } from './world.js';
+import { BallView, Opponent, PlayerView, buildMachine } from './actors.js';
+import { Sound } from './audio.js';
+import { UI } from './ui.js';
+import { Tutorial } from './tutorial.js';
+import { save, settings } from './settings.js';
+
+const canvas = document.getElementById('view');
+const ui = new UI(go);
+const sound = new Sound(); sound.setVolume(settings.volume);
+const game = new Game(onEvent);
+game.setHand(settings.hand);
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { ui.failed('This browser could not start 3D graphics (WebGL 2).'); throw e; }
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const world = buildWorld(renderer), { scene } = world;
+const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 400);
+const me = new PlayerView(scene), ballView = new BallView(scene), rival = new Opponent(scene), machine = buildMachine(scene);
+machine.visible = false;
+
+// ---------- State ----------
+let kind = null;                    // 'match' | 'practice' | 'tutorial' while a session exists
+let tutorial = null, practiceOpts = null, settingsFrom = 'menu', lastSpeed = 0, resumeIn = 0;
+const playing = () => kind && !ui.shown;
+const view = { aspect: 1, sens: settings.sens };
+
+function go(cmd) {
+  sound.unlock();
+  if (cmd === 'match') begin('match');
+  else if (cmd === 'tutorial') begin('tutorial');
+  else if (cmd === 'practice') ui.panel('practice');
+  else if (cmd === 'startPractice') { practiceOpts = ui.practiceOptions(); begin('practice'); }
+  else if (cmd === 'settings') { settingsFrom = ui.shown; ui.panel('settings'); }
+  else if (cmd === 'back') ui.panel(ui.shown === 'settings' ? settingsFrom : 'menu');
+  else if (cmd === 'pause') pause();
+  else if (cmd === 'resume') resume();
+  else if (cmd === 'restart') begin(kind);
+  else if (cmd === 'coachNext') { if (tutorial && playing()) tutorial.next(); }
+  else if (cmd === 'menu') toMenu();
+}
+function toMenu() {
+  kind = null; tutorial = null; game.stop(); game.ai.x = 0.4; game.ai.z = -4.4; game.ai.place(0.4, -4.4);
+  rival.visible = true; machine.visible = false; me.visible = false; ui.mode(null); ui.panel('menu');
+}
+function begin(k) {
+  kind = k; tutorial = null; lastSpeed = 0; resumeIn = 0; keys.clear(); mouse.jump = true;
+  ui.mode(k); ui.panel(null); ballView.clear();
+  rival.visible = k === 'match'; me.visible = true;
+  if (k === 'match') { game.startMatch('player'); ui.score(game.match); }
+  else if (k === 'practice') {
+    if (practiceOpts.type === 'serve') game.startDrill('serve', { sx: 1, alternate: true }); else game.startDrill('feed', practiceOpts);
+    ui.drill(game.stats, 0);
+  } else { tutorial = new Tutorial(game, { coach: (...a) => ui.coach(...a), cheer: () => { ui.call('Nice', '', 'good', 0.9); sound.chime(true); } }, toMenu); tutorial.next(); }
+}
+function pause() { if (playing()) { ui.panel('paused'); keys.clear(); } }
+function resume() {
+  if (ui.shown !== 'paused') return;
+  ui.panel(null); keys.clear(); mouse.jump = true;
+  if (game.phase === 'rally') { resumeIn = 1; ui.call('Ready', '', '', 0.9); }
+}
+
+// ---------- Input ----------
+const keys = new Set(), mouse = { x: 0.2, y: -0.3, jump: true };
+const MOVE = { KeyW: 'w', ArrowUp: 'w', KeyA: 'a', ArrowLeft: 'a', KeyS: 's', ArrowDown: 's', KeyD: 'd', ArrowRight: 'd' };
+const keyOf = e => MOVE[e.code] || (/^[wasd]$/i.test(e.key || '') ? e.key.toLowerCase() : null);
+addEventListener('keydown', e => {
+  sound.unlock();
+  if (e.code === 'Escape' || e.key === 'Escape') {
+    e.preventDefault(); if (e.repeat) return;
+    if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice') go('back');
+    return;
+  }
+  if (!playing() || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = keyOf(e);
+  if (k) { keys.add(k); e.preventDefault(); }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && tutorial) tutorial.next(); }
+});
+addEventListener('keyup', e => { const k = keyOf(e); if (k) keys.delete(k); if (e.key === 'Meta') keys.clear(); });
+function onMove(e) {
+  mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2;
+}
+addEventListener('pointermove', onMove);
+addEventListener('pointerdown', e => { sound.unlock(); onMove(e); });
+// Coming back into the window must not count as one enormous swing.
+document.documentElement.addEventListener('pointerleave', () => { mouse.jump = true; });
+document.documentElement.addEventListener('pointerenter', e => { onMove(e); mouse.jump = true; });
+for (const t of ['contextmenu', 'gesturestart', 'dragstart', 'selectstart']) document.addEventListener(t, e => e.preventDefault());
+addEventListener('blur', () => { keys.clear(); pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+ui.bindSettings(settings, what => {
+  if (what === 'sens') view.sens = settings.sens;
+  if (what === 'volume') sound.setVolume(settings.volume);
+  if (what === 'volumeDone') { sound.unlock(); sound.paddle(14, 0, 0, 0, false); }
+  if (what === 'hand') game.setHand(settings.hand);
+  save();
+});
+
+// ---------- Game events ----------
+const NAME = { player: 'You', ai: 'Rival' };
+function onEvent(type, d) {
+  const pan = d.p ? d.p.x / 4 : 0, far = d.p && d.p.z < 0;
+  if (type === 'hit') {
+    sound.paddle(d.speed, d.q, d.edge, pan, d.who === 'ai');
+    if (d.who === 'player') lastSpeed = Math.hypot(d.out.x, d.out.y, d.out.z);
+    ui.hint('');
+  } else if (type === 'bounce') { sound.bounce(d.speed, pan, far); if (d.speed > 1) ballView.mark(d.p); }
+  else if (type === 'net') { sound.net(d.speed, pan); world.net.hit(d.p, d.speed, -d.p.z); }
+  else if (type === 'cord') { sound.cord(d.speed, pan); world.net.hit(d.p, d.speed * 0.6, -d.p.z); }
+  else if (type === 'feed') { sound.machine(); ballView.clear(); }
+  else if (type === 'setup') { ballView.clear(); if (game.match) ui.score(game.match); }
+  else if (type === 'serve') onServe(d.who);
+  else if (type === 'result') onResult(d);
+  else if (type === 'matchEnd') {
+    const win = d.winner === 'player'; ui.over(win, d.score, d.stats); ui.mode('match'); ui.panel('over'); kind = null; sound.fanfare(win);
+  }
+}
+function onServe(who) {
+  ballView.clear();
+  const m = game.match;
+  if (m) {
+    const mp = m.matchPoint, s = m.score;
+    ui.call(`${s[m.server]} – ${s[m.server === 'player' ? 'ai' : 'player']}`, mp ? `Match point, ${NAME[mp].toLowerCase()}` : who === 'player' ? 'Your serve' : 'Rival serves', '', 1.3);
+  }
+  if (who === 'player' && kind !== 'tutorial') ui.hint(`Swipe up through the ball and to the ${game.sx > 0 ? 'left' : 'right'}, into the lit court`);
+  else ui.hint('');
+}
+function onResult(d) {
+  const mine = d.winner === 'player';
+  if (kind === 'match') {
+    ui.score(game.match);
+    const what = { point: `Point, ${NAME[d.winner].toLowerCase()}`, match: `Game and match, ${NAME[d.winner].toLowerCase()}`, sideout: mine ? 'Side out, your serve' : 'Side out, rival serves' }[d.outcome];
+    const winner = d.code === 'double-bounce';
+    ui.call(winner ? (mine ? 'Winner!' : 'Bounced twice') : d.msg, winner ? what : `${mine ? "Rival's fault" : 'Your fault'}. ${what}`, mine ? 'good' : 'bad', 2.2);
+  } else {
+    if (kind === 'practice') ui.drill(game.stats, lastSpeed);
+    ui.call(d.code === 'double-bounce' ? 'Missed' : d.msg, '', mine ? 'good' : 'bad', 1.1);
+    if (tutorial) tutorial.onResult(d);
+  }
+  sound.chime(mine);
+}
+
+// ---------- Frame loop ----------
+const input = { move: { x: 0, z: 0 }, target: { x: 0.3, y: 0.7 } };
+const from = { x: 0.3, y: 0.7 };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last = performance.now(), acc = 0, clock = 0, look = 0, trailTick = 0, ratio = Math.min(devicePixelRatio || 1, 1.75), slow = 0, frames = 0, spent = 0;
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
+  view.aspect = camera.aspect = w / h; camera.fov = fovFor(view.aspect) * 180 / Math.PI; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// If the device cannot hold the frame rate, draw fewer pixels.
+function adapt(ms) {
+  if (ms > 100) return;
+  frames++; spent += ms;
+  if (frames < 60) return;
+  const avg = spent / frames; frames = spent = 0;
+  slow = avg > 19.5 ? slow + 1 : 0;
+  if (slow >= 2 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.85); slow = 0; resize(); }
+}
+
+function simulate(dt) {
+  const aim = mouseToPlane(mouse.x, mouse.y, view);
+  if (mouse.jump) { mouse.jump = false; game.paddle.jump(aim.x, aim.y); from.x = aim.x; from.y = aim.y; }
+  if (resumeIn > 0) { resumeIn -= dt; from.x = aim.x; from.y = aim.y; game.paddle.jump(aim.x, aim.y); return; }
+  input.move.x = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
+  input.move.z = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0);
+  if (tutorial) tutorial.update(dt, input);
+  acc = Math.min(acc + dt, 0.07);                         // after a long stall, slow down rather than jump
+  const n = Math.floor(acc / PHYS.dt); acc -= n * PHYS.dt;
+  for (let i = 1; i <= n; i++) {
+    // Spread the mouse movement of this frame over its physics steps.
+    input.target.x = from.x + (aim.x - from.x) * i / n; input.target.y = from.y + (aim.y - from.y) * i / n;
+    game.step(input);
+    if (++trailTick % 3 === 0 && (game.phase === 'rally' || game.phase === 'dead')) ballView.record(game.ball.p);
+    if (!playing()) break;
+  }
+  if (n) { from.x = aim.x; from.y = aim.y; }
+}
+
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const ms = now - last; last = now;
+  const dt = Math.min(ms / 1000, 0.1); clock += dt;
+  if (playing()) { adapt(ms); simulate(dt); }
+
+  if (kind || ui.shown === 'over') {
+    const p = game.player, b = game.ball;
+    camera.position.set(p.x, EYE.y, p.z + EYE.back);
+    // Look up only when a lob would leave the top of the view.
+    let want = 0;
+    if (game.ballOn && b.p.z < p.z) want = clamp(Math.atan2(b.p.y - EYE.y, p.z - b.p.z + EYE.back) - 0.3, 0, 0.5);
+    look += (want - look) * Math.min(1, dt * 6);
+    camera.rotation.set(EYE.pitch + look, 0, 0); camera.updateMatrixWorld();
+    // Let the ball show through the paddle when the paddle covers it.
+    let fade = 1;
+    if (game.phase === 'rally' && b.p.z < game.paddle.pose.p.z) {
+      tmp.set(b.p.x, b.p.y, b.p.z).project(camera); tmp2.copy(game.paddle.pose.p).project(camera);
+      if (Math.hypot((tmp.x - tmp2.x) * view.aspect, tmp.y - tmp2.y) < 0.24) fade = 0.42;
+    }
+    me.update(game.paddle.pose, p, settings.hand, fade, dt);
+  } else {
+    const a = reduced ? 0.5 : 0.5 + Math.sin(clock * 0.07) * 0.45;
+    camera.position.set(Math.sin(a) * 8.2, 2.5, Math.cos(a) * 9.6); camera.lookAt(-1.1, 0.75, -0.6); camera.updateMatrixWorld();
+  }
+  if (rival.g.visible) {
+    if (!kind) game.ai.pose = game.ai.readyPose();
+    if (ui.shown !== 'paused' && ui.shown !== 'settings') rival.update(game.ai, dt, game.phase === 'aiServe', game.ballOn ? game.ball.p : camera.position);
+  }
+  machine.visible = game.mode === 'drill' && game.drill.kind === 'feed';
+  const t = world.targetBox; t.visible = game.phase === 'serve';
+  if (t.visible) { t.position.x = -game.sx * COURT.halfW / 2; t.material.opacity = reduced ? 0.32 : 0.32 + Math.sin(clock * 3.2) * 0.07; }
+  world.net.update(dt);
+  ballView.update(game.ball, game.ballOn, camera, playing() && !(resumeIn > 0) ? dt : 0);
+  renderer.render(scene, camera);
+}
+
+toMenu();
+requestAnimationFrame(t => { last = t; frame(t); ui.booted(); });
+// Handy for automated browser tests.
+window.pickleball = { game, view, renderer, camera, get mouse() { return mouse; } };

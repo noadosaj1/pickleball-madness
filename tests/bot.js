@@ -1,0 +1,94 @@
+// A stand-in for a person: it only produces key states and a mouse target,
+// with timing and aiming errors, and never touches the ball or the paddle.
+import { PHYS, COURT } from '../js/constants.js';
+import { stepBall } from '../js/physics.js';
+import { gauss, clamp } from '../js/vec.js';
+import { SERVE_Y } from '../js/game.js';
+import { inCourt } from '../js/rules.js';
+
+export class Bot {
+  constructor(rng, { timing = 0.018, aim = 0.035 } = {}) {
+    this.rng = rng; this.timing = timing; this.aim = aim;
+    this.t = 0; this.input = { move: { x: 0, z: 0 }, target: { x: 0.3, y: 0.6 } };
+    this.sw = null; this.key = null; this.think = 0;
+  }
+  g(s) { return gauss(this.rng) * s; }
+  // Straight swipe through (x, y) at time `at`.
+  swipe(at, x, y, ang, speed) { this.sw = { at, x, y, dx: Math.sin(ang), dy: Math.cos(ang), speed }; }
+
+  update(dt, game) {
+    this.t += dt;
+    const I = this.input, p = game.player, r = game.rally;
+    I.move.x = I.move.z = 0;
+    const key = game.phase + (r ? r.hits : '');
+    if (key !== this.key) { this.key = key; this.sw = null; this.wait = 0.7; this.think = 0; this.plan = null; }
+
+    if (game.phase === 'serve') {
+      this.wait -= dt;
+      if (!this.sw && this.wait < 0) {
+        const s = game.sx;
+        this.swipe(this.t + 0.5, 0.3 * game.hand + this.g(this.aim * 0.6), SERVE_Y, -s * 0.62 + this.g(0.05), 5.1 + this.g(0.25));
+      }
+    } else if (game.phase === 'rally' && r.last === 'ai' && !r.result) {
+      this.think -= dt;
+      if (this.think <= 0 && !this.sw) { this.think = 0.06; this.plan = this.look(game); }
+      const q = this.plan;
+      if (q && !q.leave) {
+        const ex = q.bx - p.x, ez = q.bz - p.z;
+        if (Math.abs(ex) > 0.12) I.move.x = Math.sign(ex);
+        if (Math.abs(ez) > 0.12) I.move.z = Math.sign(ez);
+        const c = this.sw ? null : this.crossing(game);
+        if (c && c.at - this.t < 0.2 && (c.n || q.volley)) {
+          q.x = c.x; q.y = c.y; q.at = c.at;
+          const lx = q.x - p.x, deep = p.z > 4.5;
+          if (Math.abs(lx) < 1.35) {
+            const aimX = clamp(-q.x * 0.35 + this.g(0.8), -1.8, 1.8);
+            const ang = clamp((aimX - q.x) / 6, -0.8, 0.8);
+            this.swipe(q.at + this.g(this.timing), lx + this.g(this.aim), q.y + this.g(this.aim), ang,
+              (deep ? 3.7 : 1.0 + (p.z - 1) * 0.55) + this.g(0.3) - (q.volley ? 0.7 : 0));
+          }
+        }
+      }
+    }
+    const s = this.sw;
+    if (s) {
+      const d = clamp((this.t - s.at) * s.speed, -0.3, 0.35);
+      const k = 1 - Math.exp(-dt * 25);
+      const tx = s.x + s.dx * d, ty = s.y + s.dy * d;
+      if (d <= -0.3) { I.target.x += (tx - I.target.x) * k; I.target.y += (ty - I.target.y) * k; }
+      else { I.target.x = tx; I.target.y = ty; }
+      if (this.t - s.at > 0.5) this.sw = null;
+    }
+    return I;
+  }
+
+  // When and where the ball will reach the paddle plane from where we stand.
+  crossing(game) {
+    const b = { p: { ...game.ball.p }, v: { ...game.ball.v }, w: { ...game.ball.w } };
+    let n = game.rally.bounces;
+    for (let i = 1; i < 90; i++) {
+      stepBall(b, PHYS.dt, [], k => { if (k === 'bounce') n++; });
+      if (n > 1) return null;
+      if (b.p.z >= game.player.z - 1.22) return { at: this.t + i * PHYS.dt - 0.03, x: b.p.x, y: b.p.y, n };
+    }
+    return null;
+  }
+
+  look(game) {
+    const b = { p: { ...game.ball.p }, v: { ...game.ball.v }, w: { ...game.ball.w } }, r = game.rally, p = game.player;
+    let n = r.bounces, out = false, best = null;
+    const em = (k, d) => { if (k === 'bounce' && ++n === 1 && r.hits > 1 && !inCourt(d.p)) out = true; };
+    for (let i = 1; i < 600 && n < 2; i++) {
+      stepBall(b, PHYS.dt, [], em);
+      if (out) return { leave: true };
+      if (i % 3 || b.p.z < 0.6 || b.p.y < 0.25 || b.p.y > 1.7) continue;
+      const volley = n === 0, bz = Math.max(0.6, b.p.z + 1.24);
+      if (volley && (r.hits < 3 || bz < COURT.kitchen + 0.3)) continue;
+      const bx = b.p.x - (b.p.x > p.x ? 0.45 : -0.45), t = i * PHYS.dt;
+      const slack = t - Math.hypot(bx - p.x, bz - p.z) / 4 - 0.1;
+      const val = Math.min(0, slack) * 10 - Math.abs(b.p.y - 0.8) - (volley ? 0.4 : 0);
+      if (!best || val > best.val) best = { val, at: this.t + t - 0.035, x: b.p.x, y: b.p.y, bx, bz, volley };
+    }
+    return best;
+  }
+}
