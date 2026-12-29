@@ -120,7 +120,12 @@ export function buildWorld(renderer) {
   const box = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.1, H - K - 0.1), new THREE.MeshBasicMaterial({ color: 0xe2f54a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
   box.rotation.x = -Math.PI / 2; box.position.set(0, 0.006, -(H + K) / 2); box.visible = false; scene.add(box);
 
-  return { scene, sun, sky, net, targetBox: box };
+  // Where the incoming ball will bounce
+  const landing = new THREE.Group(); landing.visible = false; scene.add(landing);
+  const glow = new THREE.MeshBasicMaterial({ color: 0xf6ff8a, transparent: true, opacity: 0.85, depthWrite: false });
+  for (const [a, b] of [[0.0, 0.07], [0.2, 0.235]]) { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), glow); m.rotation.x = -Math.PI / 2; landing.add(m); }
+
+  return { scene, sun, sky, net, landing, targetBox: box };
 }
 
 function buildNet(scene, std) {

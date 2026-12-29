@@ -112,6 +112,7 @@ function onEvent(type, d) {
   if (type === 'hit') {
     sound.paddle(d.speed, d.q, d.edge, pan, d.who === 'ai');
     if (d.who === 'player') lastSpeed = Math.hypot(d.out.x, d.out.y, d.out.z);
+    if (d.snap) me.snap.copy(d.snap);
     ui.hint('');
   } else if (type === 'bounce') { sound.bounce(d.speed, pan, far); if (d.speed > 1) ballView.mark(d.p); }
   else if (type === 'net') { sound.net(d.speed, pan); world.net.hit(d.p, d.speed, -d.p.z); }
@@ -150,6 +151,7 @@ function onResult(d) {
 }
 
 // ---------- Frame loop ----------
+const turn = { x: 0, y: 0 };
 const input = { move: { x: 0, z: 0 }, target: { x: 0.3, y: 0.7 } };
 const from = { x: 0.3, y: 0.7 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -206,7 +208,11 @@ function frame(now) {
     let want = 0;
     if (game.ballOn && b.p.z < p.z) want = clamp(Math.atan2(b.p.y - EYE.y, p.z - b.p.z + EYE.back) - 0.3, 0, 0.5);
     look += (want - look) * Math.min(1, dt * 6);
-    camera.rotation.set(EYE.pitch + look, 0, 0); camera.updateMatrixWorld();
+    // Turn gently towards the paddle. Aiming uses a fixed view, so this never moves the paddle.
+    const f = settings.follow ? 1 : 0, k = 1 - Math.exp(-dt * 4);
+    turn.y += (clamp(-game.paddle.x * 0.095, -0.13, 0.13) * f - turn.y) * k;
+    turn.x += (clamp((game.paddle.y - 1) * 0.07, -0.05, 0.07) * f - turn.x) * k;
+    camera.rotation.set(EYE.pitch + look + turn.x, turn.y, 0, 'YXZ'); camera.updateMatrixWorld();
     // Let the ball show through the paddle when the paddle covers it.
     let fade = 1;
     if (game.phase === 'rally' && b.p.z < game.paddle.pose.p.z) {
@@ -225,6 +231,10 @@ function frame(now) {
   machine.visible = game.mode === 'drill' && game.drill.kind === 'feed';
   const t = world.targetBox; t.visible = game.phase === 'serve';
   if (t.visible) { t.position.x = -game.sx * COURT.halfW / 2; t.material.opacity = reduced ? 0.32 : 0.32 + Math.sin(clock * 3.2) * 0.07; }
+  const ld = game.landing; world.landing.visible = !!ld && !!kind;
+  if (world.landing.visible) {                              // the outer ring closes in as the ball comes down
+    world.landing.position.set(ld.x, 0.008, ld.z); world.landing.children[1].scale.setScalar(1 + 1.4 * clamp(ld.at - game.clock, 0, 1));
+  }
   world.net.update(dt);
   ballView.update(game.ball, game.ballOn, camera, playing() && !(resumeIn > 0) ? dt : 0);
   renderer.render(scene, camera);

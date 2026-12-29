@@ -67,3 +67,25 @@ test('the ball machine feeds every type into play', () => {
     assert.ok(land.length >= 3, type); for (const p of land) assert.ok(p.z > 0 && p.z < COURT.halfL && Math.abs(p.x) < COURT.halfW, type);
   }
 });
+
+// Feed one forehand and swing `late` seconds after the ball arrives, `wide` metres to its side.
+function swingAt(late, wide, speed = 3.7) {
+  let hit = null, cross = null;
+  for (const live of [false, true]) {
+    const g = new Game((t, d) => { if (live && t === 'hit' && d.who === 'player' && !d.again) hit = d; }, mulberry(4));
+    g.startDrill('feed', { type: 'forehand', pace: 0.85 });
+    for (let i = 0; i < 240 * 4 && !hit; i++) {
+      const t = i / 240, d = live ? Math.max(-0.35, Math.min(0.35, (t - cross.t - late) * speed)) : 0;
+      g.step({ move: { x: 0, z: 0 }, target: live ? { x: cross.x + wide, y: cross.y + d } : { x: -1.3, y: 2.2 } });
+      if (!live && g.ballOn && g.rally && g.rally.bounces === 1 && g.ball.p.z >= g.player.z - 1.2) { cross = { t, x: g.ball.p.x - g.player.x, y: g.ball.p.y }; break; }
+    }
+  }
+  return hit;
+}
+test('a swing that is a little early, late or wide still hits, a bad one misses', () => {
+  for (const late of [-0.08, -0.04, 0, 0.03]) for (const wide of [-0.15, 0, 0.15]) {
+    const h = swingAt(late, wide); assert.ok(h, `missed at ${late}s ${wide}m`); assert.ok(h.out.z < -5, `weak hit at ${late}s ${wide}m: ${h.out.z}`);
+  }
+  assert.equal(swingAt(0, 0.6), null); assert.equal(swingAt(0.5, 0), null);
+});
+test('swing speed still decides shot speed', () => { assert.ok(-swingAt(0, 0, 5).out.z > -swingAt(0, 0, 2.5).out.z + 2); });

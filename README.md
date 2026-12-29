@@ -20,7 +20,9 @@ For GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (r
 | Mouse | Moves the paddle, and moving it is the swing |
 | Esc | Pause |
 
-To serve, swipe the paddle up through the floating ball, diagonally towards the lit court. There is no aim assist: each shot depends on paddle angle, swing direction, swing speed and contact point.
+A ring on the court shows where the ball will bounce. Swings that are slightly early, late or wide still hit the ball.
+
+To serve, swipe the paddle up through the floating ball, diagonally towards the lit court. The aim is never corrected: each shot depends on paddle angle, swing direction, swing speed and contact point.
 
 ## Code
 
