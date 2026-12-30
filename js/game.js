@@ -18,8 +18,8 @@ const HELP = {
   behind: -0.5,            // and this far behind it
   hold: 0.24,              // a swing finished this many seconds before the ball arrives still counts
   drift: 0.9,              // share of the way the racket drifts before the player swings
-  area: 0.55,              // pointing this close to the ball gives full help,
-  edge: 0.8,               // fading to none at this distance
+  area: 0.6,               // pointing this close to the ball gives full help,
+  edge: 0.85,              // fading to none at this distance
   arm: 1.5,                // furthest the help can carry the racket from the mouse
   near: 0.08,              // close enough to the edge of the racket to pass for a touch
   miss: 0.25,              // still further than this from the racket's edge is a miss
