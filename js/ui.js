@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const PANELS = ['menu', 'rival', 'practice', 'ladder', 'settings', 'paused', 'friend', 'waiting', 'over'];
+const PANELS = ['menu', 'rival', 'practice', 'ladder', 'settings', 'paused', 'friend', 'locker', 'waiting', 'over'];
 
 export class UI {
   constructor(on) {
@@ -15,10 +15,10 @@ export class UI {
     tap($('#skip'), 'skip'); tap($('#pauseBtn'), 'pause'); tap($('#vs'), 'vsSkip'); tap($('#coachNext'), 'coachNext');
   }
   panel(id) {
-    this.shown = id; $('#shade').hidden = !id || id === 'vs';
+    this.shown = id; $('#shade').dataset.panel = id || ''; $('#shade').hidden = !id || id === 'vs';
     for (const p of PANELS) $('#' + p).hidden = p !== id;
     document.body.classList.toggle('playing', !id);
-    $('#hud').hidden = id === 'menu' || id === 'rival' || id === 'ladder' || id === 'friend' || id === 'vs' || id === 'practice' || id === 'over';
+    $('#hud').hidden = id === 'menu' || id === 'rival' || id === 'ladder' || id === 'locker' || id === 'friend' || id === 'vs' || id === 'practice' || id === 'over';
   }
   controls(touch, hand) {
     const c = document.body.classList; c.toggle('touch', !!touch); c.toggle('lefty', hand < 0);
@@ -68,6 +68,24 @@ export class UI {
   waiting(name) { $('#waiting h2').textContent = `${name} paused`; }
   // On the end screen of a match with a friend.
   rematch(label, note, off) { const b = $('#over .primary'); b.textContent = label; b.disabled = off; const n = $('#over .note'); n.hidden = !note; n.textContent = note || ''; }
+  // Your player. lists: { shirt: [{ id, name, css }], pattern, racket: [{ id, name, src, lock }], hat }.
+  locker(lists, outfit, pick) {
+    const p = $('#locker'), rail = p.querySelector('.rail');
+    this.tab ||= 'shirt';
+    const item = (k, o) => `<button type="button" class="${k}" data-kind="${k}" data-id="${o.id}" aria-pressed="${outfit[k] === o.id}" ${o.lock ? 'disabled' : ''}>${o.css ? `<i style="background:${o.css}"></i>` : ''}${o.src ? `<img src="${o.src}" alt="">` : ''}<span>${o.name}</span>${o.lock ? `<small>Beat ${o.lock}</small>` : ''}</button>`;
+    const group = k => `<div class="pick ${k}s">${lists[k].map(o => item(k, o)).join('')}</div>`;
+    const draw = () => {
+      for (const b of p.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === this.tab);
+      rail.innerHTML = this.tab === 'shirt' ? group('shirt') + group('pattern') : group(this.tab); rail.scrollTop = 0;
+    };
+    p.querySelector('.tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) { this.tab = t.dataset.tab; draw(); } };
+    rail.onclick = e => {
+      const b = e.target.closest('[data-kind]'); if (!b) return;
+      outfit[b.dataset.kind] = b.dataset.id; pick(outfit);
+      for (const o of rail.querySelectorAll(`[data-kind=${b.dataset.kind}]`)) o.setAttribute('aria-pressed', o === b);
+    };
+    draw();
+  }
   // Names on the scoreboard and on the end screen.
   foe(name) { for (const e of document.querySelectorAll('.foe-name')) e.textContent = name; }
   // The ladder: beaten rivals, the one to play now, and the ones still locked.

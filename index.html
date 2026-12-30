@@ -41,6 +41,7 @@
       <button type="button" class="primary" data-go="rival">Play a match</button>
       <button type="button" data-go="friend">Play a friend</button>
       <button type="button" data-go="ladder">Boss ladder</button>
+      <button type="button" data-go="locker">Your player</button>
       <button type="button" data-go="practice">Ball machine</button>
       <button type="button" data-go="tutorial">Tutorial</button>
       <button type="button" data-go="settings">Settings</button>
@@ -122,6 +123,13 @@
       <button type="button" data-go="settings">Settings</button>
       <button type="button" data-go="menu">Main menu</button>
     </nav>
+  </section>
+
+  <section id="locker" class="panel" hidden>
+    <h2>Your player</h2>
+    <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="shirt">Shirt</button><button type="button" role="tab" data-tab="racket">Racket</button><button type="button" role="tab" data-tab="hat">Hat</button></div>
+    <div class="rail"></div>
+    <nav class="line"><button type="button" class="primary" data-go="lockerDone">Done</button></nav>
   </section>
 
   <section id="friend" class="panel" hidden>

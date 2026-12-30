@@ -4,6 +4,8 @@ import { BALL, PADDLE, COURT } from './constants.js';
 import { clamp, lerp, lerpV, norm, smooth } from './vec.js';
 import { makePose } from './paddle.js';
 import { canvasTex } from './world.js';
+import { drawFace, drawShirt } from './paint.js';
+import { DEFAULT, lookOf } from './wardrobe.js';
 
 const V3 = THREE.Vector3;
 const std = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -19,15 +21,9 @@ function roundRect(hw, hl, r, taper) {
 }
 
 // Local frame: x across the face, y along the handle towards the tip, z = face normal.
-export function buildPaddle(accent = '#d8ef3b', base = '#16191d') {
+export function buildPaddle(accent = '#d8ef3b', base = '#16191d', art = 'bands') {
   const g = new THREE.Group(), hl = PADDLE.halfLen, hw = PADDLE.halfWid, t = PADDLE.thick;
-  const face = canvasTex(256, 330, (c, w, h) => {
-    c.fillStyle = base; c.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) { c.fillStyle = (x + y) / 4 % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.16)'; c.fillRect(x, y, 4, 4); }
-    c.save(); c.translate(w / 2, h / 2); c.rotate(-0.42); c.fillStyle = accent; c.fillRect(-w, 74, w * 2, 13); c.globalAlpha = 0.55; c.fillRect(-w, 95, w * 2, 5); c.restore();
-    c.fillStyle = '#f3f4ee'; c.font = 'italic 800 34px "Avenir Next","Helvetica Neue",Arial,sans-serif'; c.textAlign = 'center'; c.fillText('MADNESS', w / 2, h * 0.36);
-    c.fillStyle = accent; c.font = '700 12px "Helvetica Neue",Arial,sans-serif'; c.fillText('CARBON 16', w / 2, h * 0.43);
-  });
+  const face = canvasTex(256, 330, (c, w, h) => drawFace(c, w, h, accent, base, art));
   const core = new THREE.ExtrudeGeometry(roundRect(hw - 0.004, hl - 0.004, 0.045, 0.03), { depth: t - 0.001, bevelEnabled: false, curveSegments: 8 });
   core.translate(0, 0, -(t - 0.001) / 2);
   const uv = core.attributes.uv, ps = core.attributes.position, nm = core.attributes.normal;
@@ -47,6 +43,8 @@ export function buildPaddle(accent = '#d8ef3b', base = '#16191d') {
   g.userData.fade = [faceMat, guard.material];
   return g;
 }
+
+function scrap(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } }); }
 
 const _x = new V3(), _y = new V3(), _z = new V3();
 export function applyPose(obj, pose) {
@@ -109,6 +107,12 @@ export class PlayerView {
     this.dir = new V3(0, -1, 0); this.aim = new V3(); this.axis = new V3(); this.turn = 0; this.twist = 0; this.face = null; this.fade = 1;
   }
   set visible(v) { this.paddle.visible = v; }
+  // Another racket in the same hand.
+  equip(design) {
+    const old = this.paddle, home = old.parent; old.remove(this.fist, this.wrist);
+    this.paddle = buildPaddle(...design); this.paddle.visible = old.visible; this.paddle.add(this.fist, this.wrist);
+    home.add(this.paddle); home.remove(old); scrap(old);
+  }
   update(real, body, hand, fade, dt) {
     // Around contact the wrist turns the face to the angle of the shot, then eases back.
     this.turn *= Math.exp(-dt * 7); this.twist += (this.turn - this.twist) * (1 - Math.exp(-dt * 32));
@@ -195,14 +199,16 @@ export class BallView {
 export class Opponent {
   constructor(scene, look = {}) {
     const g = this.g = new THREE.Group(); scene.add(g);
-    const skin = std(0xd2a07c, 0.62), shirt = std(look.shirt || 0xc8452f, 0.85), shorts = std(0x20262f, 0.88), sock = std(0xf1f1ed, 0.9), shoe = std(0xf4f4f0, 0.6), sole = std(0x2a7fd0, 0.6), hair = std(0x3a261a, 0.9), cap = std(0xf3f3ee, 0.8);
-    this.mats = { skin, shirt, shorts, hair, cap }; this.wear = {}; this.brows = [];
+    const skin = std(0xd2a07c, 0.62), shirt = std(0xffffff, 0.85), sleeve = std(0xffffff, 0.85), shorts = std(0x20262f, 0.88), sock = std(0xf1f1ed, 0.9), shoe = std(0xf4f4f0, 0.6), sole = std(0x2a7fd0, 0.6), hair = std(0x3a261a, 0.9), cap = std(0xf3f3ee, 0.8);
+    this.mats = { skin, shirt, sleeve, shorts, hair, cap }; this.wear = {}; this.brows = [];
     const M = (geo, mat, parent, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m; };
     const S = new THREE.SphereGeometry(1, 22, 16), lathe = pts => new THREE.LatheGeometry(pts.map(([y, r]) => new THREE.Vector2(r, y)), 22);
     // Torso: origin at the pelvis, facing +z
     const torso = this.torso = new THREE.Group(); g.add(torso);
-    M(lathe([[-0.02, 0.0], [-0.02, 0.168], [0.08, 0.158], [0.2, 0.162], [0.34, 0.186], [0.42, 0.188], [0.48, 0.165], [0.525, 0.1], [0.55, 0.058], [0.55, 0]]), shirt, torso, 0, 0, 0, 1.06, 1, 0.66);
-    for (const s of [-1, 1]) M(S, shirt, torso, s * 0.168, 0.44, 0, 0.066, 0.062, 0.066);
+    // Cloth runs by height, so that a pattern goes straight around the body.
+    const cloth = (m, y0, k) => { const u = m.geometry.attributes.uv, p = m.geometry.attributes.position; for (let i = 0; i < u.count; i++) u.setY(i, clamp(y0 + p.getY(i) * k, 0.002, 0.998)); return m; };
+    cloth(M(lathe([[-0.02, 0.0], [-0.02, 0.178], [0.08, 0.166], [0.2, 0.162], [0.34, 0.186], [0.42, 0.188], [0.48, 0.165], [0.525, 0.1], [0.55, 0.058], [0.55, 0]]), shirt, torso, 0, 0, 0, 1.06, 1, 0.66), 0, 1 / 0.55);
+    for (const s of [-1, 1]) cloth(M(S.clone(), shirt, torso, s * 0.168, 0.44, 0, 0.066, 0.062, 0.066), 0.8, 0.113);
     M(new THREE.CylinderGeometry(0.052, 0.06, 0.13, 14), skin, torso, 0, 0.59, 0.004);
     const head = this.head = new THREE.Group(); head.position.set(0, 0.715, 0.018); torso.add(head);
     M(S, skin, head, 0, 0.012, 0, 0.082, 0.108, 0.096); M(S, skin, head, 0, -0.05, 0.008, 0.063, 0.062, 0.0705);
@@ -233,21 +239,28 @@ export class Opponent {
       hip: new V3(), k: new V3(), ank: new V3(),
     }));
     this.arms = [-1, 1].map(s => ({
-      s, up: L([[0, 0.047], [0.3, 0.049], [1, 0.036]], skin), sleeve: L([[0, 0], [0, 0.064], [0.3, 0.068], [0.56, 0.07], [0.56, 0.062], [0.5, 0.045]], shirt), fore: L([[0, 0.037], [0.25, 0.042], [1, 0.026]], skin),
+      s, up: L([[0, 0.047], [0.3, 0.049], [1, 0.036]], skin), sleeve: L([[0, 0], [0, 0.064], [0.3, 0.068], [0.56, 0.07], [0.56, 0.062], [0.5, 0.045]], sleeve), fore: L([[0, 0.037], [0.25, 0.042], [1, 0.026]], skin),
       elb: M(S, skin, g, 0, 0, 0, 0.037, 0.037, 0.037), hand: M(S, skin, g, 0, 0, 0, 0.034, 0.046, 0.034), sh: new V3(), e: new V3(), w: new V3(),
     }));
     this.home = scene; this.dress(look);
     this.ph = 0; this.lean = new V3(); this.sp = 0; this.pole = new V3(); this.t = 0; this.off = new V3(0.3, 1.0, 0.35);
   }
   // Changes clothes, hair, face and paddle. Anything left out is what the rival wears by default.
-  dress({ shirt = 0xc8452f, shorts = 0x20262f, skin = 0xd2a07c, hair = 0x3a261a, cap = 0xf3f3ee, hat = 'cap', tail = false, beard = false, brow = 0, smile = 0, paddle = ['#ff7a3c', '#22262c'] } = {}) {
-    const m = this.mats; m.shirt.color.set(shirt); m.shorts.color.set(shorts); m.skin.color.set(skin); m.hair.color.set(hair); m.cap.color.set(cap); this.wrap.color.set(cap);
+  dress({ shirt = 0xc8452f, trim = 0xffffff, pattern = 'plain', shorts = 0x20262f, skin = 0xd2a07c, hair = 0x3a261a, cap = 0xf3f3ee, hat = 'cap', tail = false, beard = false, brow = 0, smile = 0, paddle = ['#ff7a3c', '#22262c'] } = {}) {
+    const m = this.mats, css = c => '#' + new THREE.Color(c).getHexString();
+    for (const k of ['shirt', 'sleeve']) {
+      if (m[k].map) m[k].map.dispose();
+      const flat = pattern === 'plain' || (k === 'sleeve' && pattern === 'twotone');
+      m[k].map = flat ? null : canvasTex(16, 256, (c, w, h) => drawShirt(c, w, h, css(shirt), css(trim), pattern));
+      m[k].color.set(!flat ? 0xffffff : k === 'sleeve' && pattern === 'twotone' ? trim : shirt); m[k].needsUpdate = true;
+    }
+    m.shorts.color.set(shorts); m.skin.color.set(skin); m.hair.color.set(hair); m.cap.color.set(cap); this.wrap.color.set(cap);
     for (const k of ['cap', 'band', 'visor', 'crown']) this.wear[k].visible = k === hat;
     this.wear.hair.visible = hat !== 'cap'; this.wear.tail.visible = tail; this.wear.beard.visible = beard;
     for (const b of this.brows) { b.rotation.z = b.side * brow; b.scale.y = brow > 0.3 ? 0.006 : 0.0042; }
     this.grin.visible = smile > 0; this.grin.scale.y = 0.7 * smile; this.mouth.visible = !smile;
     const old = this.paddle; this.paddle = buildPaddle(...paddle); this.home.add(this.paddle);
-    if (old) { this.paddle.visible = old.visible; this.home.remove(old); old.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+    if (old) { this.paddle.visible = old.visible; this.home.remove(old); scrap(old); }
   }
   set visible(v) { this.g.visible = this.paddle.visible = v; }
   update(ai, dt, holding, ballP) {
@@ -290,7 +303,7 @@ export class Opponent {
 }
 
 export const FRIEND_LOOK = { shirt: 0xc8452f, brow: 0.12, hair: 0x1d1512, paddle: ['#ff7a3c', '#22262c'] };
-export const YOUR_LOOK = { shirt: 0x2468b4, brow: 0.12, paddle: ['#d8ef3b', '#16191d'] };
+export const YOUR_LOOK = lookOf(DEFAULT);
 // A person as others see them: the player in replays, and a friend across the net.
 // It is the same figure, turned around, and mirrored for a left-handed player.
 export class PlayerBody {
@@ -302,7 +315,7 @@ export class PlayerBody {
   }
   set visible(v) { this.turn.visible = v; }
   update(p, hand, dt, ballP) {
-    const sz = this.facing, sx = sz * hand; this.turn.scale.set(sx, 1, sz);
+    const sz = this.facing, sx = sz * hand; this.turn.scale.set(sx, 1, sz); this.turn.position.set(0, 0, 0); this.turn.rotation.y = 0;
     const f = a => ({ x: a.x * sx, y: a.y, z: a.z * sz }), q = p.pose, m = this.me;
     m.pose = { ...q, p: f(q.p), u: f(q.u), w: f(q.w), n: f(q.n) };
     // In play the paddle is further out than an arm is long, so the figure stands closer to it.
@@ -312,6 +325,13 @@ export class PlayerBody {
     this.fig.update(m, dt, false, f(ballP));
   }
 }
+
+// On show in the menu: standing at (x, z), turned by `angle`, in a stance from portraits.js.
+PlayerBody.prototype.show = function (x, z, angle, hand, pose, off, dt) {
+  this.turn.scale.set(hand, 1, 1); this.turn.position.set(x, 0, z); this.turn.rotation.y = angle;
+  this.fig.update({ x: 0, z: 0, vx: 0, vz: 0, pose }, dt, true, { x: off.x, y: off.y + 0.06, z: off.z });
+  this.fig.head.rotation.set(-0.03, 0.06, 0);
+};
 
 export function buildMachine(scene) {
   const g = new THREE.Group(), body = std(0x2a3f5c, 0.45, { metalness: 0.25 }), dark = std(0x15181b, 0.5, { metalness: 0.4 }), lime = std(0xd8ef3b, 0.5);

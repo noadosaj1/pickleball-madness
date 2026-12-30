@@ -24,6 +24,8 @@ A match is one set (Blitz), best of three (Classic) or best of five (Marathon). 
 
 The boss ladder is five rivals in a row, each with their own style. Beating one unlocks the next, and the browser remembers how far you got.
 
+**Your player** is where you choose a shirt, racket and hat. Looks never change how the game plays. Each boss you beat gives you their racket.
+
 **Play a friend** connects two devices directly with a five-letter code or a link. There are no accounts, no chat and no strangers. Pausing pauses both sides.
 
 On a phone or tablet without a mouse, one thumb walks with a joystick and the other drags the paddle and swipes. The sides swap with the paddle hand in Settings. It plays in both directions, but sideways shows more of the court.
@@ -53,6 +55,9 @@ The game helps with what a flat screen hides: a racket that points near the inco
 - `img/`: their pictures for the ladder and the VS screen, drawn by `tools/portraits.html`
 - `js/duel.js`: keeps a match between two devices in step. No network code
 - `js/online.js`: the connection to a friend, by code (PeerJS)
+- `js/wardrobe.js`: the shirts, rackets and hats, and what unlocks them
+- `js/paint.js`: draws racket faces and shirt patterns
+- `js/portraits.js`: draws a player's picture for the VS screen
 - `js/game.js`: the simulation, with no browser code
 - `js/world.js`, `js/actors.js`, `js/audio.js`, `js/ui.js`, `js/tutorial.js`, `js/main.js`: graphics, sound, menus and input
 - `js/news.js`: the "What's new" popup. Add an entry here with every update players can notice

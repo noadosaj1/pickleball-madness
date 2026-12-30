@@ -1,16 +1,15 @@
-// Draws the pictures in img/ for the ladder and the VS screen: the same figures as on the
-// court, posed in front of a camera. Open tools/portraits.html and save each picture again
-// after changing a look or a stance.
+// Draws players for the ladder and the VS screen: the same figures as on the court, posed in
+// front of a camera. The pictures in img/ come from here too, through tools/portraits.html:
+// save them again after changing a rival's look or a stance.
 import * as THREE from '../lib/three.module.js';
-import { BALL, PADDLE } from '../js/constants.js';
-import { FRIEND_LOOK, Opponent, YOUR_LOOK } from '../js/actors.js';
-import { RIVALS } from '../js/ladder.js';
-import { V, add, cross, mul, norm } from '../js/vec.js';
+import { BALL, PADDLE } from './constants.js';
+import { Opponent } from './actors.js';
+import { V, add, cross, mul, norm } from './vec.js';
 
 const W = 680, H = 600;
 // Where the paddle hand is, which way the paddle and its face point, and the other hand.
 // Seen from the figure: x to its left, y up, z forward.
-const STANCES = {
+export const STANCES = {
   you: { grip: V(-0.3, 1.16, 0.26), u: V(-0.3, 1, 0.05), n: V(0.25, 0.1, 1), off: V(0.2, 1.24, 0.34), ball: true },
   wave: { grip: V(-0.33, 1.02, 0.24), u: V(-0.35, 1, 0.1), n: V(0.3, 0, 1), off: V(0.42, 1.52, 0.16) },
   point: { grip: V(-0.36, 1.27, 0.32), u: V(-0.12, 0.95, 0.35), n: V(0.25, -0.3, 1), off: V(0.3, 0.98, 0.06) },
@@ -18,13 +17,13 @@ const STANCES = {
   arms: { grip: V(-0.02, 1.16, 0.28), u: V(0.75, 0.75, 0.05), n: V(0, 0.05, 1), off: V(-0.1, 1.07, 0.24) },
   shoulder: { grip: V(-0.27, 1.27, 0.22), u: V(-0.45, 0.9, -0.1), n: V(0.15, 0.05, 1), off: V(0.3, 0.96, 0.03) },
 };
-function poseOf(s, hand) {
+export function poseOf(s, hand) {
   const u = norm(s.u), x = norm(cross(u, norm(s.n))), n = cross(x, u), k = PADDLE.halfLen + PADDLE.handle * 0.6;
   return { p: add(s.grip, mul(u, k)), u, n, w: mul(x, -hand), v: V(), roll: 0 };      // a left-hander is a mirrored figure with a readable paddle
 }
 
 // wanted: [{ look, stance, color, hand }]. Returns one image address for each.
-function portraits(wanted) {
+export function portraits(wanted) {
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.setClearColor(0, 0);
@@ -50,11 +49,3 @@ function portraits(wanted) {
   r.dispose(); r.forceContextLoss();
   return out;
 }
-
-const you = { look: YOUR_LOOK, stance: 'you', color: '#1f66c9' };
-const all = [...RIVALS.map(r => ({ file: r.id, ...r })), { file: 'you', ...you }, { file: 'you-left', ...you, hand: -1 },
-  { file: 'friend', look: FRIEND_LOOK, stance: 'you', color: '#c8452f' }];
-portraits(all).forEach((src, i) => {
-  const a = document.createElement('a'), m = new Image(); m.src = src; m.width = 240; a.href = src; a.download = all[i].file + '.webp'; a.append(m); document.body.append(a);
-});
-document.body.dataset.done = 1;
