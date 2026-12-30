@@ -1,7 +1,7 @@
 // The whole simulation, with no rendering or browser code, so it can be tested
 // headless. main.js feeds it input and listens to the events it emits.
-import { COURT, PHYS } from './constants.js';
-import { V, copy, clamp, len, mad, smooth, lerp, sub } from './vec.js';
+import { BALL, COURT, PADDLE, PHYS } from './constants.js';
+import { V, copy, clamp, len, smooth, lerp, sub } from './vec.js';
 import { REACH, makeBall, solveShot, stepBall } from './physics.js';
 import { PLANE, PlayerPaddle } from './paddle.js';
 import { SWING, SwingReader, faceFor, planShot } from './swing.js';
@@ -17,8 +17,12 @@ const HELP = {
   front: 0.45,             // a swing meets the ball up to this far in front of the racket plane
   behind: -0.5,            // and this far behind it
   hold: 0.24,              // a swing finished this many seconds before the ball arrives still counts
-  pull: 0.75,              // most the racket drifts towards the incoming ball
-  step: 1.9,               // speed of the small automatic step towards the ball
+  drift: 0.9,              // share of the way the racket drifts before the player swings
+  arm: 1.5,                // furthest the help can carry the racket from the mouse
+  step: 2.1,               // speed of the small automatic step towards the ball
+  near: 0.08,              // close enough to the edge of the racket to pass for a touch
+  miss: 0.35,              // still further than this from the racket's edge is a miss
+  late: 0.1,               // longest a swing waits for the racket to meet the ball
 };
 export const SERVE_Y = 0.8;
 export const MACHINE = V(0, 0.95, -6.1);
@@ -32,7 +36,7 @@ export class Game {
     this.ball = makeBall();
     this.ballOn = false;
     this.phase = 'idle'; this.mode = 'idle'; this.t = 0;
-    this.clock = 0; this.soft = 0; this.landing = null; this.path = null;
+    this.clock = 0; this.soft = 0; this.landing = null; this.path = null; this.shot = null; this.mx = 0.3; this.my = 0.9;
     this.swing = new SwingReader();
     this.match = null; this.rally = null; this.drill = null;
     this.hand = 1; this.volleyT = 9;
@@ -60,7 +64,7 @@ export class Game {
   get sx() { return this.mode === 'match' ? this.match.serveX : (this.drill && this.drill.sx) || 1; }
 
   beginPoint(first) {
-    this.phase = 'setup'; this.t = 0; this.ballOn = false; this.rally = null; this.landing = null; this.path = null; this.soft = 0;
+    this.phase = 'setup'; this.t = 0; this.ballOn = false; this.rally = null; this.landing = null; this.path = null; this.soft = 0; this.shot = null;
     const L = COURT.halfL, p = this.player;
     let to;
     if (this.playerServing) to = { x: this.sx * 1.25, z: L + 0.45 };
@@ -178,8 +182,9 @@ export class Game {
   // Turns a swing into a hit when the ball is within reach. Returns true while a
   // swing is in charge, so that the plain racket collision stays out of its way.
   swingHit() {
-    const r = this.rally, b = this.ball, p = this.player, sw = this.swing, s = sw.cur;
+    const r = this.rally, b = this.ball, p = this.player, pd = this.paddle, sw = this.swing, s = sw.cur;
     const push = r.last === 'player' && this.soft > 0;         // swinging on through a soft block
+    if (this.shot) return this.meet();
     if (this.phase !== 'rally' || (r.last === 'player' && !push) || !s || !s.dir || s.used || s.len < 0.05 || (!push && this.volleyFault())) return false;
     const front = p.z - PLANE - b.p.z, dx = b.p.x - p.x;
     if (front < HELP.behind || front > 2.4 || Math.abs(dx) > HELP.reach || b.p.y > 2.45) return false;
@@ -190,62 +195,116 @@ export class Game {
     if (front > (sw.active ? HELP.front : 0.2) && !push) return true;
     // Let a swing that is still speeding up show its direction and power first.
     if (sw.active && sw.rising && this.clock - s.t0 < 0.07 && front > -0.3) return true;
-    this.strike(s, { side: Math.sign(dx - 0.05 * this.hand) || 1, again: push });
+    // The shot is decided now, judged by the mouse before any help.
+    s.used = true;
+    this.shot = { ...s, ready: this.clock, wide: Math.hypot(dx - pd.x, b.p.y - pd.y), side: Math.sign(dx - 0.05 * this.hand) || 1, again: push, gap: 9 };
+    return this.meet();
+  }
+
+  // Hits at the moment the drawn racket really meets the ball, on its own path.
+  meet() {
+    const s = this.shot, front = this.player.z - PLANE - this.ball.p.z, gap = this.gap();
+    if (this.phase !== 'rally') { this.shot = null; return false; }
+    const b = this.ball, dying = this.rally.bounces > 0 && b.p.y + b.v.y * 0.012 < BALL.r;     // about to bounce twice
+    const last = front < -0.38 || dying || this.clock - s.ready > HELP.late;
+    const met = gap.face < 0.01 && (Math.abs(gap.depth) < 0.1 || gap.ahead < 0.04), past = gap.face > s.gap + 1e-4 && gap.ahead < 0;
+    s.gap = gap.face;
+    if (!last && !met && !(past && gap.face < HELP.near)) return true;
+    this.shot = null;
+    // Much too far away: the racket reached for it and missed.
+    if (gap.face < HELP.miss) this.strike(s, s);
     return true;
+  }
+
+  // From the drawn racket to the ball: beyond the edge of the face, in depth, and
+  // how much further along the swipe the ball still lies.
+  gap() {
+    const pd = this.paddle, q = pd.pose, b = this.ball.p, s = this.shot, x = b.x - q.p.x, y = b.y - q.p.y;
+    const a = Math.max(0, Math.abs(x * q.u.x + y * q.u.y) - PADDLE.halfLen), c = Math.max(0, Math.abs(x * q.w.x + y * q.w.y) - PADDLE.halfWid);
+    return { face: Math.hypot(a, c), depth: b.z - q.p.z, ahead: this.swing.active && s ? x * s.dir.x + y * s.dir.y : 0 };
   }
 
   strike(s, { side = 1, serveSide = 0, again = false }) {
     const b = this.ball, pd = this.paddle;
-    s.used = true; this.soft = 0;
-    const wide = Math.hypot(b.p.x - this.player.x - pd.x, b.p.y - pd.y);   // from the mouse, before any help
+    s.used = true; this.soft = 0; this.shot = null;
+    const wide = s.wide ?? Math.hypot(b.p.x - this.player.x - pd.x, b.p.y - pd.y);
     const shot = planShot({ p: b.p, swing: s, wide, side, serveSide }), n = faceFor(b, shot.v);
     const speed = len(sub(shot.v, b.v)) * 0.72;
     b.v = shot.v; b.w = shot.w;
-    const snap = sub(mad(b.p, n, -REACH), pd.pose.p);          // brings the drawn racket to the contact
     const timing = serveSide || Math.abs(s.eta - 0.05) < 0.1 ? 0 : Math.sign(s.eta - 0.05);
-    this.ballEvent('hit', { p: copy(b.p), speed, q: smooth(0.35, 1.3, wide), edge: 0, who: 'player', out: copy(b.v), swing: true, snap, n, timing, again });
+    this.ballEvent('hit', { p: copy(b.p), speed, q: smooth(0.35, 1.3, wide), edge: 0, who: 'player', out: copy(b.v), swing: true, n, timing, again });
   }
 
   // While a ball comes in, the racket drifts towards the spot where it will arrive
   // and the player takes a small step to a comfortable distance.
   lendAHand(dt, input) {
     const pd = this.paddle, p = this.player, r = this.rally;
-    let gx = 0, gy = 0, oz = 0;
+    let goal = null, wait = 9, best = null;
     this.cushion = false;
-    this.walk = null;
+    this.walk = null;                                          // no step of its own once the ball is hit
     if (this.phase === 'rally' && r.last === 'ai' && this.path) {
-      let hit = null, best = null;
+      let hit = null;
       for (const q of this.path) {
-        const wait = q.t - this.clock;
-        if (wait < -0.02 || (q.n === 0 && (r.hits <= 2 || this.pathOut))) continue;
+        const left = q.t - this.clock;
+        if (left < -0.02 || (q.n === 0 && (r.hits <= 2 || this.pathOut))) continue;
         if (!hit && q.z >= p.z - PLANE) hit = q;
         // The most comfortable place to meet it: waist high, in front, little running.
         const sx = q.x - p.x > 0 ? 0.45 : -0.45, ex = q.x - sx - p.x, ez = q.z + PLANE - p.z;
         if (q.n === 0 && p.z + ez < COURT.kitchen + 0.3) continue;
-        const cost = Math.abs(q.y - 0.85) + Math.max(0, Math.hypot(ex, ez) - 0.25 - wait * 3) * 6 + Math.hypot(ex, ez) * 0.35 + (q.n ? 0 : 0.5);
+        const cost = Math.abs(q.y - 0.85) + Math.max(0, Math.hypot(ex, ez) - 0.25 - left * 3) * 6 + Math.hypot(ex, ez) * 0.35 + (q.n ? 0 : 0.5);
         if (!best || cost < best.cost) best = { cost, ex, ez };
       }
-      if (hit && hit.n < 2 && hit.y < 2.3) {
-        const wait = hit.t - this.clock, k = smooth(0.6, 0.14, wait);
-        gx = (hit.x - p.x - pd.x) * k; gy = (hit.y - pd.y) * k;
-        const d = Math.hypot(gx, gy); if (d > HELP.pull) { gx *= HELP.pull / d; gy *= HELP.pull / d; }
-      }
-      // Without a swing yet, the racket gives way with the ball for a moment, so that a
-      // slightly late swing still drives it instead of a dead racket blocking it.
-      if (Math.hypot(pd.ox, pd.oy) > 0 && !this.volleyFault() && this.ball.v.z > 0) {
-        const front = p.z - PLANE - this.ball.p.z;
-        if (front > -0.6 && front < 0.5) oz = clamp(REACH + 0.03 - front + pd.depth, 0, 0.32 + pd.depth);
-        this.cushion = front > -0.28;
-      }
+      if (hit && hit.n < 2 && hit.y < 2.3) { goal = hit; wait = hit.t - this.clock; }
       if (best && !this.pathOut) {
         // Never against the keys, and never far.
         const ok = (want, key) => Math.abs(want) > 0.15 && Math.abs(want) < 1.9 && want * key >= 0;
         this.walk = { x: ok(best.ex, input.move.x) ? clamp(best.ex * 4, -1, 1) : 0, z: ok(best.ez, input.move.z) ? clamp(best.ez * 4, -1, 1) : 0 };
       }
     }
-    const f = 1 - Math.exp(-dt * (gx || gy ? 18 : 6));
-    pd.oz = oz > 0 ? oz : pd.oz * (1 - f);
-    pd.ox += (gx - pd.ox) * f; pd.oy += (gy - pd.oy) * f;
+    this.moveArm(dt, goal, wait);
+  }
+
+  // Carries the racket towards the ball the way an arm would: it starts as soon as the
+  // ball crosses the net, never jumps, and during a swipe it bends the path of that
+  // swipe into the ball instead of placing the racket on it.
+  moveArm(dt, goal, wait) {
+    const pd = this.paddle, p = this.player, b = this.ball, sw = this.swing, s = this.shot || sw.cur;
+    // A slow memory of the mouse, so that the help never cancels a movement of the hand.
+    const m = 1 - Math.exp(-dt * 5);
+    this.mx += (pd.x - this.mx) * m; this.my += (pd.y - this.my) * m;
+    const front = p.z - PLANE - b.p.z, near = this.phase === 'rally' && this.rally.last === 'ai' && front < 0.9 && front > -0.6;
+    const swinging = !!this.shot || (near && !(this.pathOut && !this.rally.bounces) && s && s.dir && !s.used && !this.volleyFault() && (sw.active || this.clock - s.peakT < HELP.hold));
+    // Following the ball with the mouse can look like a swing: until a real one is
+    // accepted, the racket must not bump the ball away.
+    this.cushion = near && !this.shot && !this.volleyFault() && front > -0.28;
+    let x = 0, y = 0, z = 0, w = 7, top = 2.4, acc = 26;
+    if (swinging) {
+      const k = clamp((front - 0.2) / Math.max(3, b.v.z), 0, 0.1);          // where the ball is about to be
+      let ex = b.p.x + b.v.x * k - p.x - pd.x - pd.ox, ey = b.p.y + b.v.y * k - pd.y - pd.oy;
+      if (sw.active) {
+        // Along the swipe the hand does the work itself; only correct what it cannot reach.
+        const al = ex * s.dir.x + ey * s.dir.y, own = clamp(al, 0, 0.2);
+        ex -= s.dir.x * own; ey -= s.dir.y * own;
+      }
+      x = pd.ox + ex; y = pd.oy + ey;
+      z = clamp(-front + REACH + pd.depth, this.shot ? -0.4 : 0, 0.45);   // forward only for a real swing
+      w = 45; top = 7; acc = 220;
+    } else if (goal) {
+      const k = HELP.drift * smooth(-0.4, 1.2, b.p.z) * smooth(1.3, 0.35, wait);
+      x = (goal.x - p.x - this.mx) * k; y = (goal.y - this.my) * k;
+      const d = Math.hypot(x, y), rest = d > 0 ? Math.max(0, d - 0.05) / d : 0; x *= rest; y *= rest;
+      w = lerp(8, 16, smooth(0.5, 0.15, wait)); top = 3; acc = 40;
+      // Without a swing yet, the racket gives way with the ball for a moment, so that a
+      // slightly late swing still drives it instead of a dead racket blocking it.
+      if (near && !this.volleyFault() && front < 0.5) {
+        z = clamp(REACH + 0.03 - front + pd.depth, 0, 0.32 + pd.depth);
+        w = 30; top = 5.5; acc = 130;
+      }
+    }
+    // Only as far as an arm goes.
+    const d = Math.hypot(x, y); if (d > HELP.arm) { x *= HELP.arm / d; y *= HELP.arm / d; }
+    x = clamp(pd.x + x, -HELP.reach, HELP.reach) - pd.x;
+    pd.ease(dt, x, y, z, w, top, acc);
   }
 
   // Follow the ball ahead of time: where it lands (for the marker on the court)

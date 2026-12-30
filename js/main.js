@@ -113,7 +113,7 @@ function onEvent(type, d) {
   if (type === 'hit') {
     sound.paddle(d.speed, d.q, d.edge, pan, d.who === 'ai');
     if (d.who === 'player') lastSpeed = Math.hypot(d.out.x, d.out.y, d.out.z);
-    if (d.swing) { me.snap.copy(d.snap); me.face = d.n; me.turn = 1; }
+    if (d.swing) { me.face = d.n; me.turn = 1; }
     if (kind === 'practice' && d.swing) ui.hint(d.timing ? (d.timing > 0 ? 'A little early' : 'A little late') : 'Good timing'); else ui.hint('');
   } else if (type === 'bounce') { sound.bounce(d.speed, pan, far); if (d.speed > 1) ballView.mark(d.p); }
   else if (type === 'net') { sound.net(d.speed, pan); world.net.hit(d.p, d.speed, -d.p.z); }
