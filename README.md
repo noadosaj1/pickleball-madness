@@ -35,6 +35,7 @@ The game helps with what a flat screen hides: the racket drifts towards the inco
 
 - `js/physics.js`: ball flight, spin, bounce, net, net cord, swept paddle collision (240 steps per second)
 - `js/paddle.js`: mouse position to paddle position
+- `js/look.js`: where the player's head turns
 - `js/swing.js`: reads the swipe and plans the shot
 - `js/rules.js`: faults, serving and scoring
 - `js/ai.js`: the opponent, which swings a paddle through the same physics

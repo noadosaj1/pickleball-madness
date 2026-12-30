@@ -46,8 +46,10 @@ export class UI {
     s.addEventListener('input', () => { settings.sens = +s.value; show(); changed('sens'); });
     v.addEventListener('input', () => { settings.volume = +v.value; show(); changed('volume'); });
     v.addEventListener('change', () => changed('volumeDone'));
-    $(`input[name=follow][value="${settings.follow ? 'on' : 'off'}"]`).checked = true;
-    for (const r of document.querySelectorAll('input[name=follow]')) r.addEventListener('change', () => { settings.follow = r.value === 'on'; changed('follow'); });
+    const h = $('#head'), eyes = () => { $('#headOut').textContent = Math.round(settings.head * 100) + '%'; h.disabled = settings.look === 'off'; $('#headRow').classList.toggle('dim', h.disabled); };
+    h.value = settings.head; $(`input[name=look][value="${settings.look}"]`).checked = true; eyes();
+    h.addEventListener('input', () => { settings.head = +h.value; eyes(); changed('look'); });
+    for (const r of document.querySelectorAll('input[name=look]')) r.addEventListener('change', () => { settings.look = r.value; eyes(); changed('look'); });
     for (const r of document.querySelectorAll('input[name=hand]')) r.addEventListener('change', () => { settings.hand = +r.value; changed('hand'); });
   }
   practiceOptions() { return { type: $('input[name=type]:checked').value, pace: +$('input[name=pace]:checked').value }; }
