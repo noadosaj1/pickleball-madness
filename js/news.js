@@ -1,6 +1,9 @@
 // What players read in the "What's new" popup. For each update that players can notice,
 // add one entry at the top with the next id. The popup shows once per new id.
 export const NEWS = [
+  { id: 10, date: '30 December 2026', items: [
+    ['Play a friend', 'Start a game, send your friend the code or the link, and play a match against each other.'],
+  ] },
   { id: 9, date: '30 December 2026', items: [
     ['Boss ladder', 'Climb past five rivals who all look and play differently. Beat one to unlock the next.'],
     ['VS screen', 'Meet your rival before every ladder match. Tap, click or press Space to skip it.'],

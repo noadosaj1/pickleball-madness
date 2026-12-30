@@ -289,24 +289,26 @@ export class Opponent {
   }
 }
 
+export const FRIEND_LOOK = { shirt: 0xc8452f, brow: 0.12, hair: 0x1d1512, paddle: ['#ff7a3c', '#22262c'] };
 export const YOUR_LOOK = { shirt: 0x2468b4, brow: 0.12, paddle: ['#d8ef3b', '#16191d'] };
-// The player as others see them. Only replays show this: in play the camera is in their head.
+// A person as others see them: the player in replays, and a friend across the net.
 // It is the same figure, turned around, and mirrored for a left-handed player.
 export class PlayerBody {
-  constructor(scene) {
-    this.turn = new THREE.Group(); scene.add(this.turn);
-    this.fig = new Opponent(this.turn, YOUR_LOOK);
+  // facing: -1 at the near end, 1 for a friend at the far end.
+  constructor(scene, look = YOUR_LOOK, facing = -1) {
+    this.turn = new THREE.Group(); scene.add(this.turn); this.facing = facing;
+    this.fig = new Opponent(this.turn, look);
     this.me = { x: 0, z: 0, vx: 0, vz: 0, pose: null }; this.visible = false;
   }
   set visible(v) { this.turn.visible = v; }
   update(p, hand, dt, ballP) {
-    this.turn.scale.set(-hand, 1, -1);
-    const f = a => ({ x: -a.x * hand, y: a.y, z: -a.z }), q = p.pose, m = this.me;
+    const sz = this.facing, sx = sz * hand; this.turn.scale.set(sx, 1, sz);
+    const f = a => ({ x: a.x * sx, y: a.y, z: a.z * sz }), q = p.pose, m = this.me;
     m.pose = { ...q, p: f(q.p), u: f(q.u), w: f(q.w), n: f(q.n) };
     // In play the paddle is further out than an arm is long, so the figure stands closer to it.
     const k = PADDLE.halfLen + PADDLE.handle * 0.6, gx = m.pose.p.x - m.pose.u.x * k, gz = m.pose.p.z - m.pose.u.z * k;
-    const to = { x: clamp(-p.x * hand, gx - 0.1, gx + 0.5), z: gz - 0.42 }, e = 1 - Math.exp(-dt * 12);
-    m.x += (to.x - m.x) * e; m.z += (to.z - m.z) * e; m.vx = -p.vx * hand; m.vz = -p.vz;
+    const to = { x: clamp(p.x * sx, gx - 0.1, gx + 0.5), z: gz - 0.42 }, e = 1 - Math.exp(-dt * 12);
+    m.x += (to.x - m.x) * e; m.z += (to.z - m.z) * e; m.vx = p.vx * sx; m.vz = p.vz * sz;
     this.fig.update(m, dt, false, f(ballP));
   }
 }

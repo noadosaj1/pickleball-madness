@@ -3,7 +3,7 @@
 // after changing a look or a stance.
 import * as THREE from '../lib/three.module.js';
 import { BALL, PADDLE } from '../js/constants.js';
-import { Opponent, YOUR_LOOK } from '../js/actors.js';
+import { FRIEND_LOOK, Opponent, YOUR_LOOK } from '../js/actors.js';
 import { RIVALS } from '../js/ladder.js';
 import { V, add, cross, mul, norm } from '../js/vec.js';
 
@@ -52,7 +52,8 @@ function portraits(wanted) {
 }
 
 const you = { look: YOUR_LOOK, stance: 'you', color: '#1f66c9' };
-const all = [...RIVALS.map(r => ({ file: r.id, ...r })), { file: 'you', ...you }, { file: 'you-left', ...you, hand: -1 }];
+const all = [...RIVALS.map(r => ({ file: r.id, ...r })), { file: 'you', ...you }, { file: 'you-left', ...you, hand: -1 },
+  { file: 'friend', look: FRIEND_LOOK, stance: 'you', color: '#c8452f' }];
 portraits(all).forEach((src, i) => {
   const a = document.createElement('a'), m = new Image(); m.src = src; m.width = 240; a.href = src; a.download = all[i].file + '.webp'; a.append(m); document.body.append(a);
 });

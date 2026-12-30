@@ -33,7 +33,8 @@ export class Game {
     this.out = emit; this.rng = rng;
     this.player = { x: 1.4, z: 7.1, vx: 0, vz: 0 };
     this.paddle = new PlayerPaddle();
-    this.ai = new AI(rng);
+    this.ai = this.bot = new AI(rng);
+    this.net = null; this.lag = 0;                          // a Duel while playing a friend, see duel.js
     this.ball = makeBall();
     this.ballOn = false;
     this.phase = 'idle'; this.mode = 'idle'; this.t = 0;
@@ -48,16 +49,20 @@ export class Game {
   setHand(h) { this.hand = h; this.paddle.hand = h; }
 
   startMatch(first = 'player', sets = 1) {
-    this.mode = 'match'; this.drill = null; this.match = new Match(first, 11, sets); this.stats = this.newStats();
+    this.mode = 'match'; this.drill = null; this.net = null; this.ai = this.bot; this.match = new Match(first, 11, sets); this.stats = this.newStats();
     this.beginPoint(true);
+  }
+  // Against a friend. Holds still until the duel starts the first point.
+  startDuel(net, first, sets) {
+    this.startMatch(first, sets); this.net = net; this.ai = net.remote; this.phase = 'wait';
   }
   // Practice and tutorial: 'free' (no ball), 'serve', or 'feed' (ball machine).
   startDrill(kind, opts = {}) {
-    this.mode = 'drill'; this.match = null; this.drill = { kind, type: 'mixed', pace: 1, ...opts };
+    this.mode = 'drill'; this.net = null; this.ai = this.bot; this.match = null; this.drill = { kind, type: 'mixed', pace: 1, ...opts };
     if (!opts.keepStats) this.stats = this.newStats();
     this.beginPoint(true);
   }
-  stop() { this.mode = 'idle'; this.phase = 'idle'; this.ballOn = false; this.rally = null; this.drill = null; this.match = null; this.ai.place(0, -6.9); }
+  stop() { this.net = null; this.ai = this.bot; this.mode = 'idle'; this.phase = 'idle'; this.ballOn = false; this.rally = null; this.drill = null; this.match = null; this.ai.place(0, -6.9); }
 
   get playerServing() {
     return this.mode === 'match' ? this.match.server === 'player' : !!this.drill && this.drill.kind === 'serve';
@@ -132,6 +137,7 @@ export class Game {
       const inK = d.who === 'player' ? this.player.z < COURT.kitchen + FEET : this.ai.z > -COURT.kitchen - FEET;
       const over = !!r.result, volley = r.hits > 0 && r.bounces === 0;
       if (!over && !d.again) { r.hit(d.who, inK); this.volleyT = 0; }
+      if (this.net && !over) this.net.hit(d);
       this.landing = null; this.path = null;
       if (d.who === 'ai' && !over) this.predictLanding();
       if (d.who === 'player' && !d.swing) this.soft = 0.22;
@@ -140,7 +146,7 @@ export class Game {
       this.sinceHit = 0;
       this.out('hit', { ...d, volley });
     } else {
-      if (type === 'bounce') { this.landing = null; if (!r.result && r.hits > 0) r.bounce(d.p); }
+      if (type === 'bounce') { this.landing = null; if (!r.result && r.hits > 0 && (!this.net || r.last === 'ai')) r.bounce(d.p); }
       else { if (!r.result) r.net(); if (r.last === 'ai' && r.bounces === 0) this.recheck = true; }
       this.out(type, d);
     }
@@ -155,11 +161,16 @@ export class Game {
     }
     if (!r.result) return;
     this.phase = 'dead'; this.t = 0;
-    const res = { ...r.result, server: r.server, hits: r.hits };
-    const st = this.stats;
+    if (this.net) this.net.claim({ ...r.result, hits: r.hits });
+    else this.settle({ ...r.result, hits: r.hits });
+  }
+  // The rally is over. In a duel the host has already kept the score, and says what came of it.
+  settle(result, outcome) {
+    const r = this.rally, res = { ...result, server: r ? r.server : null }, st = this.stats;
+    if (outcome) { this.phase = 'dead'; this.t = 0; if (r) r.result = result; }
     if (this.mode === 'match') {
-      st.rallies++; st.longest = Math.max(st.longest, r.hits);
-      res.outcome = this.match.award(res.winner);
+      st.rallies++; st.longest = Math.max(st.longest, res.hits);
+      res.outcome = outcome || this.match.award(res.winner);
       res.score = { ...(res.outcome === 'set' ? this.match.past.at(-1) : this.match.score) };
     } else {
       st.balls++;
@@ -386,23 +397,26 @@ export class Game {
       const r = this.rally, list = [];
       const swung = r.hits > 0 && this.ball.p.z > 0 && this.swingHit();
       if (!swung && !this.cushion && r.hits > 0 && r.last !== 'player' && this.ball.p.z > -0.1) list.push({ prev: pd.prev, cur: pd.pose, who: 'player' });
-      if (this.mode === 'match' && r.last !== 'ai' && (r.hits > 0 || r.server === 'ai')) list.push({ prev: this.ai.prev, cur: this.ai.pose, who: 'ai' });
-      stepBall(this.ball, dt, list, this.onBall);
+      if (this.mode === 'match' && !this.net && r.last !== 'ai' && (r.hits > 0 || r.server === 'ai')) list.push({ prev: this.ai.prev, cur: this.ai.pose, who: 'ai' });
+      let n = 1;
+      if (this.net && r.last === 'player' && !r.result) { this.lag += this.net.rate; n = Math.floor(this.lag); this.lag -= n; }
+      if (n) stepBall(this.ball, dt, list, this.onBall);
       if (this.recheck) { this.recheck = false; this.predictLanding(); }     // clipped the net cord
       this.sinceHit = (this.sinceHit || 0) + dt;
       if (this.phase === 'rally') this.watchRally();
       else if (this.t > (this.mode === 'match' ? 2.3 : 1.3)) this.next();
     }
+    if (this.net) this.net.afterStep();
   }
 
   watchRally() {
     const r = this.rally, w = r.lastVolley;
-    if (w && this.volleyT < 0.4 && !r.result) {
+    if (w && this.volleyT < 0.4 && !r.result && !(this.net && w === 'ai')) {
       const inK = w === 'player' ? this.player.z < COURT.kitchen + FEET : this.ai.z > -COURT.kitchen - FEET;
       if (inK) r.kitchenMomentum(w);
     }
-    if (r.hits === 0 && this.t > 4) { this.ready(); return; }           // the AI missed its own toss
-    if (r.hits > 0 && this.sinceHit > 6 && !r.result) r.fault(r.last, 'net', 'Into the net');
+    if (r.hits === 0 && this.t > 4 && !this.net) { this.ready(); return; }           // the AI missed its own toss
+    if (r.hits > 0 && this.sinceHit > 6 && !r.result && (!this.net || r.last === 'ai')) r.fault(r.last, 'net', 'Into the net');
     this.checkResult();
   }
 
@@ -424,7 +438,8 @@ export class Game {
     this.strike(s, { serveSide: this.sx });
   }
 
-  next() {
+  next(told) {
+    if (this.net && !told) { if (this.net.host && this.net.settled) this.net.advance(); return; }
     if (this.mode === 'match') {
       if (this.match.winner) { this.phase = 'over'; this.ballOn = false; this.out('matchEnd', { winner: this.match.winner, score: this.match.score, sets: this.match.sets, past: this.match.past, stats: this.stats }); return; }
       this.beginPoint();

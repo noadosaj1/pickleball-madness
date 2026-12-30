@@ -24,6 +24,8 @@ A match is one set (Blitz), best of three (Classic) or best of five (Marathon). 
 
 The boss ladder is five rivals in a row, each with their own style. Beating one unlocks the next, and the browser remembers how far you got.
 
+**Play a friend** connects two devices directly with a five-letter code or a link. There are no accounts, no chat and no strangers. Pausing pauses both sides.
+
 On a phone or tablet without a mouse, one thumb walks with a joystick and the other drags the paddle and swipes. The sides swap with the paddle hand in Settings. It plays in both directions, but sideways shows more of the court.
 
 ## How a swing works
@@ -49,10 +51,12 @@ The game helps with what a flat screen hides: a racket that points near the inco
 - `js/ai.js`: the opponent and its three levels, which swings a paddle through the same physics
 - `js/ladder.js`: the five rivals of the boss ladder: how they play, look and stand
 - `img/`: their pictures for the ladder and the VS screen, drawn by `tools/portraits.html`
+- `js/duel.js`: keeps a match between two devices in step. No network code
+- `js/online.js`: the connection to a friend, by code (PeerJS)
 - `js/game.js`: the simulation, with no browser code
 - `js/world.js`, `js/actors.js`, `js/audio.js`, `js/ui.js`, `js/tutorial.js`, `js/main.js`: graphics, sound, menus and input
 - `js/news.js`: the "What's new" popup. Add an entry here with every update players can notice
-- `lib/`: Three.js r188 (MIT)
+- `lib/`: Three.js r188 (MIT), PeerJS 1.5.5 (MIT)
 
 ## Tests
 

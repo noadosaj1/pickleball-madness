@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const PANELS = ['menu', 'rival', 'practice', 'ladder', 'settings', 'paused', 'over'];
+const PANELS = ['menu', 'rival', 'practice', 'ladder', 'settings', 'paused', 'friend', 'waiting', 'over'];
 
 export class UI {
   constructor(on) {
@@ -18,7 +18,7 @@ export class UI {
     this.shown = id; $('#shade').hidden = !id || id === 'vs';
     for (const p of PANELS) $('#' + p).hidden = p !== id;
     document.body.classList.toggle('playing', !id);
-    $('#hud').hidden = id === 'menu' || id === 'rival' || id === 'ladder' || id === 'vs' || id === 'practice' || id === 'over';
+    $('#hud').hidden = id === 'menu' || id === 'rival' || id === 'ladder' || id === 'friend' || id === 'vs' || id === 'practice' || id === 'over';
   }
   controls(touch, hand) {
     const c = document.body.classList; c.toggle('touch', !!touch); c.toggle('lefty', hand < 0);
@@ -57,6 +57,17 @@ export class UI {
   }
   // The level played last stands out.
   level(l) { for (const b of document.querySelectorAll('.levels button')) b.classList.toggle('primary', b.dataset.go === l); }
+  // state: 'setup', 'connecting', 'hosting' (with the code) or 'joining'. text is what is going on.
+  friend(state, text = '', code = '', invited = false) {
+    $('[data-go=friendHost]').classList.toggle('primary', !invited); $('[data-go=friendJoin]').classList.toggle('primary', invited);
+    const f = $('#friend'); f.querySelector('.setup').hidden = state !== 'setup'; f.querySelector('.wait').hidden = state !== 'hosting';
+    f.querySelector('.say').textContent = text; f.querySelector('.code').textContent = code; $('#friendBack').textContent = state === 'setup' ? 'Back' : 'Cancel';
+    $('#friendBack').dataset.go = state === 'setup' ? 'menu' : 'friend';
+  }
+  duel(on) { $('#restart').hidden = on; $('#paused [data-go=menu]').textContent = on ? 'Leave the match' : 'Main menu'; }
+  waiting(name) { $('#waiting h2').textContent = `${name} paused`; }
+  // On the end screen of a match with a friend.
+  rematch(label, note, off) { const b = $('#over .primary'); b.textContent = label; b.disabled = off; const n = $('#over .note'); n.hidden = !note; n.textContent = note || ''; }
   // Names on the scoreboard and on the end screen.
   foe(name) { for (const e of document.querySelectorAll('.foe-name')) e.textContent = name; }
   // The ladder: beaten rivals, the one to play now, and the ones still locked.
@@ -75,7 +86,7 @@ export class UI {
     const v = $('#vs'); this.vsStop();
     for (const [side, p] of [['.you', you], ['.foe', foe]]) {
       const e = v.querySelector(side); e.style.setProperty('--c', p.color); e.querySelector('img').src = p.pic;
-      e.querySelector('small').textContent = p.tag; e.querySelector('strong').textContent = p.name; e.querySelector('.bar span').textContent = p.line;
+      e.querySelector('small').textContent = p.tag; const b = e.querySelector('strong'); b.textContent = p.name; b.classList.toggle('long', p.name.length > 7); e.querySelector('.bar span').textContent = p.line;
     }
     v.querySelector('.match').textContent = match;
     v.querySelector('.sparks').innerHTML = Array.from({ length: 22 }, () => { const a = Math.random() * Math.PI * 2, d = 16 + Math.random() * 40; return `<i style="--x:${(Math.cos(a) * d).toFixed(1)}vmax;--y:${(Math.sin(a) * d).toFixed(1)}vmax;--s:${(2 + Math.random() * 5).toFixed(1)}px;--t:${(0.7 + Math.random() * 1.1).toFixed(2)}s"></i>`; }).join('');
@@ -92,7 +103,7 @@ export class UI {
     const many = past.length > 1, top = many ? sets : score, last = $('.setline');
     last.hidden = !many; last.textContent = 'Sets: ' + past.map(p => `${p.player} – ${p.ai}`).join(',  ');
     $('#over h2').textContent = end.title; const note = $('#over .note'); note.hidden = !end.note; note.textContent = end.note || '';
-    const go = $('#over .primary'); go.dataset.go = end.go; go.textContent = end.label; $('#over [data-go=ladder]').hidden = !end.ladder;
+    const go = $('#over .primary'); go.disabled = false; go.dataset.go = end.go; go.textContent = end.label; $('#over [data-go=ladder]').hidden = !end.ladder;
     const b = document.querySelectorAll('.final b'); b[0].textContent = top.player; b[1].textContent = top.ai;
     $('.stats').innerHTML = [['Rallies', st.rallies], ['Longest rally', `${st.longest} hits`], ['Fastest shot', `${Math.round(st.top * 3.6)} km/h`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   }
@@ -107,13 +118,14 @@ export class UI {
     h.value = settings.head; $(`input[name=look][value="${settings.look}"]`).checked = true; eyes();
     h.addEventListener('input', () => { settings.head = +h.value; eyes(); changed('look'); });
     for (const r of document.querySelectorAll('input[name=look]')) r.addEventListener('change', () => { settings.look = r.value; eyes(); changed('look'); });
-    for (const [name, key, of] of [['length', 'length', v => v], ['replay', 'replay', v => v === 'on']]) {
+    for (const [name, key, of] of [['length', 'length', v => v], ['flength', 'length', v => v], ['replay', 'replay', v => v === 'on']]) {
       for (const r of document.querySelectorAll(`input[name=${name}]`)) {
         r.checked = of(r.value) === settings[key]; r.addEventListener('change', () => { settings[key] = of(r.value); changed(key); });
       }
     }
     for (const r of document.querySelectorAll('input[name=hand]')) r.addEventListener('change', () => { settings.hand = +r.value; changed('hand'); });
   }
+  lengths(v) { for (const r of document.querySelectorAll('input[name=length], input[name=flength]')) r.checked = r.value === v; }
   // The popup over the menu. It stays put until the player closes it.
   news(list) {
     const n = $('#news'), open = !!(list && list.length);

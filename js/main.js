@@ -5,7 +5,7 @@ import { Game } from './game.js';
 import { LEVELS } from './ai.js';
 import { EYE, fovFor, mouseToPlane, planeToMouse } from './paddle.js';
 import { buildWorld } from './world.js';
-import { BallView, Opponent, PlayerBody, PlayerView, buildMachine } from './actors.js';
+import { BallView, FRIEND_LOOK, Opponent, PlayerBody, PlayerView, buildMachine } from './actors.js';
 import { Sound } from './audio.js';
 import { Look } from './look.js';
 import { Recorder, Replay, shotCam } from './replay.js';
@@ -14,7 +14,9 @@ import { RIVALS } from './ladder.js';
 import { UI } from './ui.js';
 import { Tutorial } from './tutorial.js';
 import { STICK, Thumbs, rest } from './touch.js';
-import { save, settings } from './settings.js';
+import { save, settings, tidyName } from './settings.js';
+import { Duel } from './duel.js';
+import { Link, fullCode, tidyCode } from './online.js';
 import { NEWS, lastSeen, markSeen, unseen } from './news.js';
 
 const canvas = document.getElementById('view');
@@ -31,7 +33,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const world = buildWorld(renderer), { scene } = world;
 const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 400);
-const me = new PlayerView(scene), ballView = new BallView(scene), rival = new Opponent(scene), body = new PlayerBody(scene), machine = buildMachine(scene);
+const me = new PlayerView(scene), ballView = new BallView(scene), rival = new Opponent(scene), body = new PlayerBody(scene), pal = new PlayerBody(scene, FRIEND_LOOK, 1), machine = buildMachine(scene);
 machine.visible = false;
 
 // ---------- State ----------
@@ -41,17 +43,23 @@ const playing = () => kind && !ui.shown;
 const tape = new Recorder();
 let replay = null, taped = 0;        // set while a winning shot is shown again
 let foe = null;                      // the ladder rival of this match, or null in a normal one
+let link = null, duel = null, friend = null;     // the line to a friend, the match over it, and who they are
+let iPaused = false, theyPaused = false, again = null;
 const view = { aspect: 1, sens: settings.sens };
 const thumbs = new Thumbs(); thumbs.hand = settings.hand;
 let touch = null;                    // true while playing with fingers, false with mouse and keys
 
 function go(cmd) {
   sound.unlock();
-  if (cmd === 'match') { if (foe === null) begin('match'); else meet(foe); }
+  if (cmd === 'match') { if (duel) rematch(); else if (foe === null) begin('match'); else meet(foe); }
+  else if (cmd === 'friend') openFriend();
+  else if (cmd === 'friendHost') hostFriend();
+  else if (cmd === 'friendJoin') joinFriend();
+  else if (cmd === 'friendShare') shareCode();
   else if (cmd === 'ladder') openLadder();
   else if (/^boss\d$/.test(cmd)) { if (+cmd[4] <= settings.ladder) meet(+cmd[4]); }
   else if (cmd === 'vsSkip') ui.vsEnd();
-  else if (cmd === 'rival') { foe = null; ui.level(settings.level); ui.panel('rival'); }
+  else if (cmd === 'rival') { foe = null; ui.lengths(settings.length); ui.level(settings.level); ui.panel('rival'); }
   else if (Object.hasOwn(LEVELS, cmd)) { settings.level = cmd; save(); begin('match'); }
   else if (cmd === 'tutorial') begin('tutorial');
   else if (cmd === 'practice') ui.panel('practice');
@@ -60,7 +68,7 @@ function go(cmd) {
   else if (cmd === 'back') ui.panel(ui.shown === 'settings' ? settingsFrom : 'menu');
   else if (cmd === 'pause') pause();
   else if (cmd === 'resume') resume();
-  else if (cmd === 'restart') begin(kind);
+  else if (cmd === 'restart') { if (!duel) begin(kind); }
   else if (cmd === 'skip') { if (replay && playing()) endReplay(); }
   else if (cmd === 'coachNext') { if (tutorial && playing()) tutorial.next(); }
   else if (cmd === 'news') ui.news(NEWS.slice(0, 3));
@@ -80,6 +88,7 @@ function meet(i) {
   () => sound.slam(), () => { ui.panel(null); letGo(); mouse.jump = true; if (document.hidden) pause(); });
 }
 function ending(win) {
+  if (duel) return { title: win ? `You beat ${friend.name}` : `${friend.name} wins`, go: 'match', label: 'Rematch' };
   if (foe === null) return { title: win ? `You beat the ${settings.level} rival` : `The ${settings.level} rival wins`, go: 'match', label: 'Play again' };
   const r = RIVALS[foe], next = RIVALS[foe + 1];
   if (!win) return { title: `${r.name} wins`, note: 'Have another go. Your place on the ladder is safe.', go: 'match', label: 'Try again', ladder: true };
@@ -87,8 +96,72 @@ function ending(win) {
   if (!next) return { title: 'You are the champion', note: `You beat ${r.name} and finished the ladder.`, go: 'match', label: 'Play again', ladder: true };
   return { title: `You beat ${r.name}`, note: fresh ? `${next.name}, ${next.title.toLowerCase()}, is waiting for you.` : '', go: `boss${foe + 1}`, label: `Play ${next.name}`, ladder: true };
 }
+// ---------- Playing a friend ----------
+const NET = 1;                                               // both sides need the same version of the game
+function openFriend(text = '') {
+  toMenu(); ui.lengths(settings.length); ui.friend('setup', text); ui.panel('friend');
+  document.getElementById('myName').value = settings.name; new Image().src = pic('friend');
+}
+function hangUp() { if (link) link.close(); link = duel = friend = null; iPaused = theyPaused = false; again = null; pal.visible = false; ui.duel(false); }
+function myName() { settings.name = tidyName(document.getElementById('myName').value); save(); return settings.name || 'Player'; }
+function dial() {
+  hangUp(); const l = link = new Link((type, d) => { if (l === link) onLink(type, d); }); return l;
+}
+function hostFriend() { myName(); const l = dial(); l.isHost = true; ui.friend('connecting', 'Getting a code…'); l.host(); }
+function joinFriend() {
+  const code = tidyCode(document.getElementById('joinCode').value); myName();
+  if (!fullCode(code)) { ui.friend('setup', 'Type the 5 letters of the code first.'); return; }
+  const l = dial(); ui.friend('joining', `Looking for game ${code}…`); l.join(code);
+}
+async function shareCode() {
+  if (!link) return;
+  const url = `${location.href.split('#')[0]}#join=${link.code}`, l = link, say = t => { if (l === link && !friend) ui.friend('hosting', t, l.code); };
+  if (touch && navigator.share) { try { await navigator.share({ title: 'Pickleball Madness', text: `Play me at pickleball. The code is ${link.code}.`, url }); } catch { /* closed the sheet */ } return; }
+  try { await navigator.clipboard.writeText(url); say('Link copied. Send it to your friend, and keep this page open.'); } catch { say(`Send your friend this code, and keep this page open.`); }
+}
+function onLink(type, d) {
+  if (type === 'code') ui.friend('hosting', 'Send your friend this code or the link, and keep this page open.', d);
+  else if (type === 'trying') ui.friend('joining', `Nobody is waiting with the code ${link.code} yet. Check the letters, or ask your friend to open their game. Still trying…`);
+  else if (type === 'failed') {
+    openFriend(d === 'blocked' ? 'Could not connect. One of your networks may be blocking direct connections. Try another Wi-Fi or mobile data.' : 'Could not reach the connection service. Check your internet and try again.');
+  } else if (type === 'open') link.send({ t: 'hello', v: NET, name: settings.name || 'Player', hand: settings.hand, sets: LENGTHS[settings.length] });
+  else if (type === 'lost') friendLeft();
+  else if (type === 'message') onFriend(d);
+}
+function friendLeft() {
+  const name = friend ? friend.name : 'Your friend';
+  if (ui.shown === 'over') { ui.rematch('Rematch', `${name} left.`, true); link.close(); return; }
+  openFriend(`${name} left the game.`);
+}
+function onFriend(m) {
+  if (m.t === 'full') { openFriend('That game already has two players.'); return; }
+  if (m.t === 'bye') { friendLeft(); return; }
+  if (m.t === 'hello') {
+    if (friend) return;
+    if (m.v !== NET) { openFriend('You and your friend have different versions of the game. Reload the page on both devices.'); return; }
+    friend = { name: tidyName(m.name) || 'Player', hand: m.hand === -1 ? -1 : 1 };
+    const sets = link.isHost ? LENGTHS[settings.length] : Object.values(LENGTHS).includes(m.sets) ? m.sets : 1, l = link;
+    duel = new Duel(game, x => l.send(x), { host: !!link.isHost, sets }); meetFriend();
+  } else if (!duel) return;
+  else if (m.t === 'pause') { theyPaused = link.quiet = true; if (playing()) { ui.waiting(friend.name); ui.panel('waiting'); letGo(); } }
+  else if (m.t === 'resume') { theyPaused = link.quiet = false; if (ui.shown === 'waiting') goOn(); }
+  else if (m.t === 'again') { if (!again) again = { me: false }; again.they = true; if (again.me) meetFriend(); else if (ui.shown === 'over') ui.rematch('Rematch', `${friend.name} wants a rematch.`, false); }
+  else { duel.rtt = Math.min(0.5, link.rtt + 0.03); duel.receive(m); }
+}
+function meetFriend() {
+  again = null; foe = null; iPaused = theyPaused = link.quiet = false; ui.duel(true);
+  begin('match'); ui.panel('vs'); sound.whoosh();
+  ui.vs({ you: { name: settings.name || 'You', tag: 'You', line: duel.host ? 'Serves first' : 'Receives first', pic: pic(settings.hand < 0 ? 'you-left' : 'you'), color: YOU },
+    foe: { name: friend.name, tag: 'Your friend', line: duel.host ? 'Receives first' : 'Serves first', pic: pic('friend'), color: '#c8452f' }, match: duel.sets > 1 ? `Best of ${duel.sets} sets` : 'One set to 11' },
+  () => sound.slam(), () => {
+    if (!duel) return;
+    ui.panel(null); letGo(); mouse.jump = true; duel.ready(); if (duel.waiting) ui.call(`Waiting for ${friend.name}`, '', '', 6);
+    if (theyPaused) { ui.waiting(friend.name); ui.panel('waiting'); } else if (document.hidden) pause();
+  });
+}
+function rematch() { if (!again) again = {}; again.me = true; link.send({ t: 'again' }); if (again.they) meetFriend(); else ui.rematch(`Waiting for ${friend.name}`, '', true); }
 function toMenu() {
-  foe = null; ui.vsStop(); rival.dress();
+  hangUp(); foe = null; ui.vsStop(); rival.dress();
   closeReplay(); kind = null; tutorial = null; game.stop(); game.ai.x = 0.4; game.ai.z = -4.4; game.ai.place(0.4, -4.4);
   rival.visible = true; machine.visible = false; me.visible = false; ui.mode(null); ui.panel('menu');
 }
@@ -99,8 +172,9 @@ function begin(k) {
   rival.visible = k === 'match'; me.visible = true;
   if (k === 'match') { 
     const r = foe === null ? null : RIVALS[foe];
-    rival.dress(r ? r.look : {}); ui.foe(r ? r.name : 'Rival');
-    game.ai.level = r ? r.ai : LEVELS[settings.level]; game.startMatch('player', r ? r.sets : LENGTHS[settings.length]); ui.score(game.match); }
+    rival.dress(r ? r.look : {}); ui.foe(duel ? friend.name : r ? r.name : 'Rival'); rival.visible = !duel; pal.visible = !!duel;
+    if (duel) duel.begin();
+    else { game.bot.level = r ? r.ai : LEVELS[settings.level]; game.startMatch('player', r ? r.sets : LENGTHS[settings.length]); } ui.score(game.match); }
   else if (k === 'practice') {
     if (practiceOpts.type === 'serve') game.startDrill('serve', { sx: 1, alternate: true }); else game.startDrill('feed', practiceOpts);
     ui.drill(game.stats, 0);
@@ -117,9 +191,17 @@ function closeReplay() {
   replay = null; zoom(); body.visible = false; me.visible = true; ballView.clear(); ballView.wipe(); ui.replay(false);
 }
 function endReplay() { closeReplay(); letGo(); mouse.jump = true; acc = 0; game.next(); }
-function pause() { if (playing()) { ui.panel('paused'); letGo(); } }
+function pause() {
+  if (!playing()) return;
+  ui.panel('paused'); letGo();
+  if (duel) { iPaused = true; link.send({ t: 'pause' }); }
+}
 function resume() {
   if (ui.shown !== 'paused') return;
+  if (duel) { iPaused = false; link.send({ t: 'resume' }); if (theyPaused) { ui.waiting(friend.name); ui.panel('waiting'); return; } }
+  goOn();
+}
+function goOn() {
   ui.panel(null); letGo(); mouse.jump = true;
   if (game.phase === 'rally') { resumeIn = 1; ui.call('Ready', '', '', 0.9); }
 }
@@ -133,7 +215,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.key === 'Escape') {
     e.preventDefault(); if (e.repeat) return;
     if (ui.newsOpen) go('newsClose');
-    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice' || ui.shown === 'rival' || ui.shown === 'ladder') go('back'); else if (ui.shown === 'vs') ui.vsEnd();
+    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice' || ui.shown === 'rival' || ui.shown === 'ladder') go('back'); else if (ui.shown === 'friend') go(document.getElementById('friendBack').dataset.go); else if (ui.shown === 'vs') ui.vsEnd();
     return;
   }
   if (ui.shown === 'vs' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); if (!e.repeat) ui.vsEnd(); return; }
@@ -167,7 +249,8 @@ for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { sound
 // Coming back into the window must not count as one enormous swing.
 document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') mouse.jump = true; });
 document.documentElement.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') { onMove(e); mouse.jump = true; } });
-for (const t of ['contextmenu', 'gesturestart', 'dragstart', 'selectstart']) document.addEventListener(t, e => e.preventDefault());
+for (const t of ['contextmenu', 'gesturestart', 'dragstart', 'selectstart']) document.addEventListener(t, e => { if (!/^(INPUT|OUTPUT)$/.test(e.target.tagName)) e.preventDefault(); });
+document.getElementById('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.target.blur(); go('friendJoin'); } });
 addEventListener('blur', () => { letGo(); pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
@@ -180,7 +263,7 @@ ui.bindSettings(settings, what => {
 });
 
 // ---------- Game events ----------
-const called = s => s === 'player' ? 'you' : foe === null ? 'rival' : RIVALS[foe].name;
+const called = s => s === 'player' ? 'you' : duel ? friend.name : foe === null ? 'rival' : RIVALS[foe].name;
 function onEvent(type, d) {
   if (kind === 'match') tape.event(type, d);
   effects(type, d);
@@ -208,7 +291,7 @@ function onServe(who) {
   ballView.clear();
   const m = game.match;
   if (m) {
-    const theirs = foe === null ? 'Rival' : called('ai'), mp = m.matchPoint, sp = m.setPoint, s = m.score, fresh = m.best > 1 && !s.player && !s.ai;
+    const theirs = foe === null && !duel ? 'Rival' : called('ai'), mp = m.matchPoint, sp = m.setPoint, s = m.score, fresh = m.best > 1 && !s.player && !s.ai;
     ui.call(`${s[m.server]} – ${s[m.server === 'player' ? 'ai' : 'player']}`, mp ? `Match point, ${called(mp)}` : sp ? `Set point, ${called(sp)}`
       : (fresh ? `Set ${m.past.length + 1}. ` : '') + (who === 'player' ? 'Your serve' : `${theirs} serves`), '', 1.3);
   }
@@ -221,7 +304,7 @@ function onResult(d) {
     ui.score(game.match); const n = called(d.winner);
     const what = { point: `Point, ${n}`, set: `Set, ${n}. ${d.score.player} – ${d.score.ai}`, match: `Game and match, ${n}`, sideout: mine ? 'Side out, your serve' : `Side out, ${n} serves` }[d.outcome];
     const winner = d.code === 'double-bounce';
-    ui.call(winner ? (mine ? 'Winner!' : 'Bounced twice') : d.msg, winner ? what : `${mine ? `${foe === null ? 'Rival' : called('ai')}'s fault` : 'Your fault'}. ${what}`, mine ? 'good' : 'bad', 2.2);
+    ui.call(winner ? (mine ? 'Winner!' : 'Bounced twice') : d.msg, winner ? what : `${mine ? `${foe === null && !duel ? 'Rival' : called('ai')}'s fault` : 'Your fault'}. ${what}`, mine ? 'good' : 'bad', 2.2);
   } else {
     if (kind === 'practice') ui.drill(game.stats, lastSpeed);
     ui.call(d.code === 'double-bounce' ? 'Missed' : d.msg, '', mine ? 'good' : 'bad', 1.1);
@@ -285,7 +368,7 @@ function simulate(dt) {
     game.step(input);
     if (kind === 'match') {
       tape.step(game);
-      if (tape.ready && settings.replay && game.phase === 'dead' && game.t > 1.3) { startReplay(); return; }
+      if (tape.ready && !duel && settings.replay && game.phase === 'dead' && game.t > 1.3) { startReplay(); return; }
     }
     if (++trailTick % 3 === 0 && (game.phase === 'rally' || game.phase === 'dead')) ballView.record(game.ball.p);
     if (!playing()) break;
@@ -340,6 +423,7 @@ function frame(now) {
   if (world.landing.visible) {                              // the outer ring closes in as the ball comes down
     world.landing.position.set(ld.x, 0.008, ld.z); world.landing.children[1].scale.setScalar(1 + 1.4 * clamp(ld.at - game.clock, 0, 1));
   }
+  if (duel && kind && ui.shown !== 'paused' && ui.shown !== 'waiting') pal.update(game.ai, friend.hand, dt, game.ballOn ? game.ball.p : camera.position);
   world.net.update(dt);
   if (replay) ballView.update(was.ball, true, camera, sdt);
   else ballView.update(game.ball, game.ballOn, camera, playing() && !(resumeIn > 0) ? dt : 0);
@@ -348,6 +432,12 @@ function frame(now) {
 
 useTouch(matchMedia('(hover: none) and (pointer: coarse)').matches);
 toMenu();
-requestAnimationFrame(t => { last = t; frame(t); ui.booted(); ui.news(unseen(lastSeen())); });
+// Opened from a friend's link: the code is filled in and one tap joins.
+const invite = tidyCode((/#join=(\w+)/.exec(location.hash) || [])[1]);
+if (fullCode(invite)) {
+  history.replaceState(null, '', location.pathname + location.search); openFriend(); ui.friend('setup', 'Your friend is waiting. Check your name, then tap Join.', '', true);
+  document.getElementById('joinCode').value = invite;
+}
+requestAnimationFrame(t => { last = t; frame(t); ui.booted(); if (!fullCode(invite)) ui.news(unseen(lastSeen())); });
 // Handy for automated browser tests.
-window.pickleball = { game, ui, view, renderer, camera, look, thumbs, tape, get replay() { return replay; }, begin, get foe() { return foe; }, get mouse() { return mouse; }, get touch() { return touch; } };
+window.pickleball = { game, ui, view, renderer, camera, look, thumbs, tape, get replay() { return replay; }, begin, get foe() { return foe; }, get link() { return link; }, get duel() { return duel; }, get mouse() { return mouse; }, get touch() { return touch; } };
