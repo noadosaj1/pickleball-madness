@@ -45,6 +45,7 @@
       <div><dt>Mouse</dt><dd>Paddle and swing</dd></div>
       <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
     </dl>
+    <button type="button" class="quiet" data-go="news">What's new</button>
   </section>
 
   <section id="practice" class="panel" hidden>
@@ -101,6 +102,14 @@
     <dl class="stats"></dl>
     <nav><button type="button" class="primary" data-go="match">Play again</button><button type="button" data-go="menu">Main menu</button></nav>
   </section>
+</div>
+
+<div id="news" role="dialog" aria-modal="true" aria-labelledby="newsTitle" hidden>
+  <div class="card">
+    <h2 id="newsTitle">What's new</h2>
+    <div class="list"></div>
+    <nav><button type="button" class="primary" data-go="newsClose">Got it</button></nav>
+  </div>
 </div>
 
 <div id="boot">Setting up the court…</div>

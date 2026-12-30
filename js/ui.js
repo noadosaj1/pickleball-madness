@@ -5,6 +5,7 @@ export class UI {
   constructor(on) {
     this.shown = null;
     document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { b.blur(); on(b.dataset.go); } });
+    $('#news').addEventListener('click', e => { if (e.target === e.currentTarget) on('newsClose'); });
     $('#pauseBtn').addEventListener('click', e => { e.currentTarget.blur(); on('pause'); });
     $('#coachNext').addEventListener('click', e => { e.currentTarget.blur(); on('coachNext'); });
   }
@@ -52,6 +53,15 @@ export class UI {
     for (const r of document.querySelectorAll('input[name=look]')) r.addEventListener('change', () => { settings.look = r.value; eyes(); changed('look'); });
     for (const r of document.querySelectorAll('input[name=hand]')) r.addEventListener('change', () => { settings.hand = +r.value; changed('hand'); });
   }
+  // The popup over the menu. It stays put until the player closes it.
+  news(list) {
+    const n = $('#news'), open = !!(list && list.length);
+    n.hidden = !open; $('#shade').inert = open;
+    if (!open) return;
+    n.querySelector('.list').innerHTML = list.map(u => `<h3>${u.date}</h3><ul>${u.items.map(([t, s]) => `<li><b>${t}</b><span>${s}</span></li>`).join('')}</ul>`).join('');
+    n.querySelector('.card').scrollTop = 0; n.querySelector('button').focus({ preventScroll: true, focusVisible: false });
+  }
+  get newsOpen() { return !$('#news').hidden; }
   practiceOptions() { return { type: $('input[name=type]:checked').value, pace: +$('input[name=pace]:checked').value }; }
   booted() { const b = $('#boot'); b.classList.add('done'); setTimeout(() => b.remove(), 600); }
   failed(msg) { const b = $('#boot'); if (b) b.textContent = msg; }

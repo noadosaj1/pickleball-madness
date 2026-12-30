@@ -10,6 +10,7 @@ import { Look } from './look.js';
 import { UI } from './ui.js';
 import { Tutorial } from './tutorial.js';
 import { save, settings } from './settings.js';
+import { NEWS, lastSeen, markSeen, unseen } from './news.js';
 
 const canvas = document.getElementById('view');
 const ui = new UI(go);
@@ -46,6 +47,8 @@ function go(cmd) {
   else if (cmd === 'resume') resume();
   else if (cmd === 'restart') begin(kind);
   else if (cmd === 'coachNext') { if (tutorial && playing()) tutorial.next(); }
+  else if (cmd === 'news') ui.news(NEWS.slice(0, 3));
+  else if (cmd === 'newsClose') { ui.news(null); markSeen(); }
   else if (cmd === 'menu') toMenu();
 }
 function toMenu() {
@@ -77,7 +80,8 @@ addEventListener('keydown', e => {
   sound.unlock();
   if (e.code === 'Escape' || e.key === 'Escape') {
     e.preventDefault(); if (e.repeat) return;
-    if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice') go('back');
+    if (ui.newsOpen) go('newsClose');
+    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice') go('back');
     return;
   }
   if (!playing() || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -235,6 +239,6 @@ function frame(now) {
 }
 
 toMenu();
-requestAnimationFrame(t => { last = t; frame(t); ui.booted(); });
+requestAnimationFrame(t => { last = t; frame(t); ui.booted(); ui.news(unseen(lastSeen())); });
 // Handy for automated browser tests.
 window.pickleball = { game, view, renderer, camera, look, get mouse() { return mouse; } };
