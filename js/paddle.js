@@ -43,7 +43,7 @@ export class PlayerPaddle {
     this.x = 0.3; this.y = 0.9; this.vx = 0; this.vy = 0;
     this.tx = 0.3; this.ty = 0.9;
     this.depth = 0; this.pitch = 0; this.yaw = 0; this.speed = 0;
-    this.ox = this.oy = this.oz = this.ax = this.ay = this.az = 0;             // help from the game towards an incoming ball
+    this.ox = this.oy = this.oz = 0;             // help from the game towards an incoming ball
     this.hand = 1;
     this.holdDepth = false;               // no forward reach while waiting to serve
     this.pose = this.build(V(0, 0, 8), V());
@@ -77,15 +77,6 @@ export class PlayerPaddle {
     this.prev = this.pose;
     this.pose = this.build(body, bodyV);
     if (this.jumped) { this.prev = this.pose; this.jumped = false; }   // a jump is not a swing
-  }
-
-  // Move the help offset like a hand: a damped spring with limited speed and push.
-  ease(dt, x, y, z, w, top, acc) {
-    const dx = x - this.ox, dy = y - this.oy, dz = z - this.oz, d = Math.hypot(dx, dy, dz) || 1, k = Math.min(1, 2 * top / w / d) * w * w;
-    let fx = dx * k - 2 * w * this.ax, fy = dy * k - 2 * w * this.ay, fz = dz * k - 2 * w * this.az;
-    const f = Math.hypot(fx, fy, fz), c = f > acc ? acc / f : 1;
-    this.ax += fx * c * dt; this.ay += fy * c * dt; this.az += fz * c * dt;
-    this.ox += this.ax * dt; this.oy += this.ay * dt; this.oz += this.az * dt;
   }
 
   build(body, bodyV) {

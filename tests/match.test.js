@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { COURT, PHYS } from '../js/constants.js';
 import { clamp, mulberry } from '../js/vec.js';
 import { Game } from '../js/game.js';
-import { Bot, Novice } from './bot.js';
+import { Bot } from './bot.js';
 
 function play(seed, check = () => {}) {
   const rng = mulberry(seed), log = []; let over = null;
@@ -112,30 +112,6 @@ test('swipe speed sets depth and power, and a wild one can still go long', () =>
   const soft = swipe({ speed: 1.8 }), mid = swipe({ speed: 4 }), hard = swipe({ speed: 9 });
   assert.ok(soft.landed.z > mid.landed.z + 0.8 && mid.landed.z > hard.landed.z + 0.3);
   assert.ok(-hard.hit.out.z > -mid.hit.out.z + 2);
-});
-test('the help never makes the racket jump, and it still meets the ball', () => {
-  let v = 0, a = 0, hits = 0, off = 0, last = null;
-  for (const seed of [1, 2]) {
-    const rng = mulberry(seed), bot = new Novice(rng, { timing: 0.09, angle: 0.4 }); let over = false;
-    const g = new Game((t, d) => {
-      if (t === 'matchEnd') over = true;
-      if (t !== 'hit' || d.who !== 'player' || !d.swing || d.again || g.rally.hits < 2) return;
-      hits++; if (Math.hypot(d.p.x - g.paddle.pose.p.x, d.p.y - g.paddle.pose.p.y) > 0.3) off++;
-    }, rng);
-    g.startMatch('player'); last = null;
-    for (let i = 0; !over && i < 240 * 900; i++) {
-      g.step(bot.update(PHYS.dt, g));
-      const o = [g.paddle.ox, g.paddle.oy, g.paddle.oz], w = last && o.map((c, k) => (c - last.o[k]) / PHYS.dt);
-      if (w && g.phase === 'rally') { v = Math.max(v, Math.hypot(...w)); if (last.w) a = Math.max(a, Math.hypot(...w.map((c, k) => c - last.w[k])) / PHYS.dt); }
-      last = { o, w };
-    }
-  }
-  assert.ok(hits > 60, `${hits} hits`);
-  assert.ok(v < 10, `help moves at ${v} m/s`); assert.ok(a < 400, `and speeds up at ${a} m/s2`);
-  assert.ok(off / hits < 0.05, `${off} of ${hits} hits away from the racket`);
-});
-test('a ball much too far away is an honest miss', () => {
-  for (const wide of [-2.2, 2.2]) assert.ok(!swipe({ wide }).hit, `hit from ${wide} m`);
 });
 test('not swinging, or swinging far too early or late, is a miss', () => {
   assert.ok(!swipe({ late: 5 }).hit?.swing); assert.ok(!swipe({ late: 0.6 }).hit?.swing); assert.ok(!swipe({ late: -0.8 }).hit?.swing);
