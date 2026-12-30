@@ -37,6 +37,11 @@ test('the mix keeps the ball in sight and has the paddle in view at every hit', 
   assert.ok(m.hits > 15); assert.ok(m.ball / m.n > 0.985, `ball in view ${m.ball / m.n}`); assert.equal(m.paddle, m.hits);
   assert.ok(m.down < off.down - 0.1, `looks down to the contact: ${m.down} vs ${off.down}`); assert.ok(m.yaw > 0.2, `turns to the side: ${m.yaw}`);
 });
+test('following the paddle keeps it in view, does not look up after the ball and rarely loses it', () => {
+  const m = watch('paddle', 0.8); assert.equal(m.paddle, m.hits); assert.ok(m.ball / m.n > 0.9, `ball in view ${m.ball / m.n}`);
+  const g = new Game(() => {}, mulberry(1)), look = new Look(); g.startDrill('feed', { type: 'lob' });
+  for (let i = 0; i < 240 * 10; i++) { g.step({ move: { x: 0, z: 0 }, target: { x: 0.35, y: 0.6 } }); look.update(1 / 240, g, 'paddle', 0.8); assert.ok(look.pitch <= EYE.pitch + 0.03, `looks up: ${look.pitch}`); }
+});
 test('head turns stay smooth and calm in every mode, at 30, 60 and 120 frames', () => {
   for (const mode of ['mix', 'ball', 'paddle']) for (const fps of [30, 60, 120]) {
     const m = watch(mode, 1, fps, [3]);

@@ -47,6 +47,13 @@ export class Look {
     } else {
       const a = this.aim(game, mode);
       t = { yaw: clamp(a.yaw * strength, -0.85, 0.85), pitch: clamp(BASE + (a.pitch - BASE) * strength, -0.72, 0.5), time: a.time };
+      // Following the paddle never turns up after the ball. It only stops looking further
+      // down than the normal view while that would push the ball off the top of the screen.
+      const p = game.player, b = game.ball;
+      if (mode === 'paddle' && game.ballOn && game.phase === 'rally' && b.p.z < p.z - PLANE) {
+        const top = angles(b.p, { x: p.x, y: EYE.y, z: p.z + EYE.back }).pitch - 0.5;
+        t.pitch = Math.max(t.pitch, Math.min(top, BASE));
+      }
     }
     [this.yaw, this.vy] = ease(this.yaw, t.yaw, this.vy, t.time, dt);
     [this.pitch, this.vp] = ease(this.pitch, t.pitch, this.vp, t.time, dt);
