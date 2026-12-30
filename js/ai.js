@@ -1,4 +1,4 @@
-// Easy opponent. It plays by the same physics as the player: it reads the ball,
+// The opponent. It plays by the same physics as the player: it reads the ball,
 // runs at human speed, and swings a paddle whose angle and speed decide the shot.
 import { COURT, PHYS } from './constants.js';
 import { V, copy, add, sub, mul, mad, len, norm, lerp, lerpV, clamp, smooth, gauss } from './vec.js';
@@ -6,13 +6,21 @@ import { REACH, solvePaddle, solveShotOver, stepBall } from './physics.js';
 import { makePose } from './paddle.js';
 import { inCourt } from './rules.js';
 
-const SPEED = 3.3, ACCEL = 10;
+// speed: metres per second on foot. react: seconds before it moves. error: size of its
+// misjudgements. miss, spray: chance of a clean miss and of a wild shot. aim: where it
+// likes to hit, seen from where the player stands.
+export const LEVELS = {
+  easy: { speed: 2.5, react: 0.28, error: 1.2, miss: 0.08, spray: 0.34, wild: 2.8, aim: 'near' },
+  medium: { speed: 3.3, react: 0.2, error: 1, miss: 0.03, spray: 0.16, wild: 2.5, aim: 'anywhere' },
+  hard: { speed: 3.9, react: 0.14, error: 0.7, miss: 0.01, spray: 0.07, wild: 2, aim: 'away' },
+};
+const ACCEL = 10;
 const KITCHEN_FEET = COURT.kitchen + 0.12;
 const nothing = () => {};
 
 export class AI {
   constructor(rng = Math.random) {
-    this.rng = rng;
+    this.rng = rng; this.level = LEVELS.medium;
     this.x = 0; this.z = -6.9; this.vx = 0; this.vz = 0;
     this.goal = { x: 0, z: -6.9 };
     this.time = 0; this.plan = null; this.swing = null; this.react = 0; this.think = 0;
@@ -28,12 +36,12 @@ export class AI {
 
   // Called when the player hits the ball: new judgement errors for this ball.
   watch() {
-    const g = () => gauss(this.rng);
+    const g = () => gauss(this.rng) * L.error, L = this.level;
     this.plan = null; this.swing = null; this.think = 0;
-    this.react = 0.2 + this.rng() * 0.14;
+    this.react = L.react + this.rng() * 0.14;
     this.err = { len: g() * 0.3, side: g() * 0.2, a: g() * 0.035, c: g() * 0.03, t: g() * 0.008 };
-    if (this.rng() < 0.03) this.err.a = 0.3;                  // clean miss
-    this.wild = this.rng() < 0.16 ? 2.5 : 1;                  // sprayed shot
+    if (this.rng() < L.miss) this.err.a = 0.3;                  // clean miss
+    this.wild = this.rng() < L.spray ? L.wild : L.error;                  // sprayed shot
   }
 
   startServe(sx) {
@@ -59,7 +67,7 @@ export class AI {
       const fore = b.p.x + 0.55, back = b.p.x - 0.5;
       const bx = Math.abs(fore - this.x) < Math.abs(back - this.x) + 0.35 ? fore : back;
       const t = i * PHYS.dt;
-      const slack = t - Math.max(0, Math.hypot(bx - this.x, bz - this.z) - 0.25) / (SPEED * 0.92) - 0.22;
+      const slack = t - Math.max(0, Math.hypot(bx - this.x, bz - this.z) - 0.25) / (this.level.speed * 0.92) - 0.22;
       const value = Math.min(0, slack) * 12 - Math.abs(b.p.y - 0.85) - (volley ? 0.35 : 0) - Math.abs(bz - this.z) * 0.12;
       if (!best || value > best.value) {
         best = { value, slack, at: this.time + t, x: bx, z: bz, ball: { p: copy(b.p), v: copy(b.v), w: copy(b.w) }, volley };
@@ -74,7 +82,9 @@ export class AI {
     if (p.z > -3.4 && r() < 0.4) {                            // soft shot at the net
       tx = clamp(p.x * 0.5 + (r() - 0.5) * 2, -2.2, 2.2); tz = 1.2 + r() * 0.7; margin = 0.2 + r() * 0.2; Tmin = 0.65;
     } else {
-      tx = (r() - 0.5) * 2.8 + foe.x * 0.25; tz = 3.7 + r() * 1.7; margin = 0.55 + r() * 0.6; Tmin = (tz - p.z) / 7.8;
+      tx = (r() - 0.5) * 2.8 + foe.x * 0.25; tz = 3.7 + r() * 1.7;
+      if (this.level.aim === 'near') tx = clamp(foe.x + (r() - 0.5) * 1.8, -2.4, 2.4);
+      else if (this.level.aim === 'away' && r() < 0.7) tx = (foe.x > 0 ? -1 : 1) * (0.9 + r() * 1.3); margin = 0.55 + r() * 0.6; Tmin = (tz - p.z) / 7.8;
     }
     const { v } = solveShotOver(p, tx, tz, margin, Tmin);
     return this.disturb(v, 0.045 * this.wild, 0.045 * this.wild, 0.03 * this.wild);
@@ -127,7 +137,7 @@ export class AI {
           this.goal = { x: p.x, z: p.z };
           if (!this.swing && p.at - this.time < 0.32 && p.at - this.time > 0.06) {
             const reach = Math.hypot(p.ball.p.x - this.x, p.ball.p.z - this.z - 0.3);
-            const soon = reach - (p.at - this.time) * SPEED;
+            const soon = reach - (p.at - this.time) * this.level.speed;
             if (soon < 0.85) {
               const off = { a: this.err.a, c: this.err.c };
               this.setSwing(p.at + this.err.t, p.ball, this.chooseShot(p, game.player), off);
@@ -151,7 +161,7 @@ export class AI {
     let dx = this.goal.x - this.x, dz = this.goal.z - this.z;
     const d = Math.hypot(dx, dz);
     // Arrive smoothly: never faster than can be braked in the distance left.
-    const v = Math.min(SPEED, Math.sqrt(2 * ACCEL * 0.7 * d)) * (d < 0.03 ? 0 : 1);
+    const v = Math.min(this.level.speed, Math.sqrt(2 * ACCEL * 0.7 * d)) * (d < 0.03 ? 0 : 1);
     const wx = d ? dx / d * v : 0, wz = d ? dz / d * v : 0;
     const ex = wx - this.vx, ez = wz - this.vz, e = Math.hypot(ex, ez), m = ACCEL * dt;
     const k = e > m ? m / e : 1;

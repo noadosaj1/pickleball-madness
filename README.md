@@ -1,6 +1,6 @@
 # Pickleball Madness
 
-First-person 3D pickleball singles against an easy AI, in the browser. Static files, no build step.
+First-person 3D pickleball singles against an easy, medium or hard AI, in the browser. Static files, no build step.
 
 ## Play
 
@@ -41,7 +41,7 @@ The game helps with what a flat screen hides: a racket that points near the inco
 - `js/look.js`: where the player's head turns
 - `js/swing.js`: reads the swipe and plans the shot
 - `js/rules.js`: faults, serving and scoring
-- `js/ai.js`: the opponent, which swings a paddle through the same physics
+- `js/ai.js`: the opponent and its three levels, which swings a paddle through the same physics
 - `js/game.js`: the simulation, with no browser code
 - `js/world.js`, `js/actors.js`, `js/audio.js`, `js/ui.js`, `js/tutorial.js`, `js/main.js`: graphics, sound, menus and input
 - `js/news.js`: the "What's new" popup. Add an entry here with every update players can notice
