@@ -148,7 +148,7 @@ test('following the ball with the mouse still hits it, high balls too, and the f
       for (let i = 0; i < 240 * 60; i++) g.step(bot.update(PHYS.dt, g));
     }
     // Drives out of reach are up to the player's own feet.
-    if (type !== 'drive' || walk) assert.ok(hits / feeds > (walk ? 0.8 : 0.7), `${type} ${walk}: ${hits} of ${feeds}`);
+    if (type !== 'drive' || walk) assert.ok(hits / feeds > (walk ? 0.8 : 0.5), `${type} ${walk}: ${hits} of ${feeds}`);
     assert.ok(bumps / feeds < 0.08, `${type} ${walk}: ${bumps} bumps`); assert.ok(drift < 0.8, `${type} ${walk}: walked on ${drift} m`);
   }
 });
