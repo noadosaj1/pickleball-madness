@@ -56,6 +56,8 @@ fieldset label { cursor: pointer; } fieldset input { position: absolute; opacity
 fieldset span { display: block; padding: 9px 16px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); }
 fieldset input:checked + span { background: var(--ball); border-color: var(--ball); color: var(--ink); font-weight: 600; } fieldset input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
 .slide { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; margin-bottom: 24px; font-weight: 600; } .slide output { font-variant-numeric: tabular-nums; color: var(--ball); } .slide input { grid-column: 1 / -1; width: 100%; height: 30px; accent-color: var(--ball); touch-action: auto; }
+.slide.dim { opacity: .45; }
+#settings .slide { margin-bottom: 14px; } #settings fieldset { margin-bottom: 16px; } #settings h2 { margin-bottom: 18px; } #settings nav.line { margin-top: 20px; }
 .final { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; } .final b { font: 800 76px/1 var(--tight); font-variant-numeric: tabular-nums; } .final b + b { color: var(--soft); } .final b + b::before { content: ""; display: inline-block; width: 22px; height: 5px; margin-right: 16px; vertical-align: 24px; background: var(--line); }
 .stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 30px; margin-bottom: 28px; } .stats div { display: flex; flex-direction: column-reverse; } .stats dt { font-size: 14px; color: #c3d1d8; } .stats dd { margin: 0; font: 700 26px/1.2 var(--tight); }
 #boot { position: absolute; inset: 0; display: grid; place-items: center; background: #0d2233; padding: 30px; text-align: center; } #boot.done { opacity: 0; transition: opacity .5s; pointer-events: none; }

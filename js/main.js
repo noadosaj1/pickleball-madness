@@ -6,6 +6,7 @@ import { EYE, fovFor, mouseToPlane } from './paddle.js';
 import { buildWorld } from './world.js';
 import { BallView, Opponent, PlayerView, buildMachine } from './actors.js';
 import { Sound } from './audio.js';
+import { Look } from './look.js';
 import { UI } from './ui.js';
 import { Tutorial } from './tutorial.js';
 import { save, settings } from './settings.js';
@@ -53,7 +54,7 @@ function toMenu() {
 }
 function begin(k) {
   kind = k; tutorial = null; lastSpeed = 0; resumeIn = 0; keys.clear(); mouse.jump = true;
-  ui.mode(k); ui.panel(null); ballView.clear();
+  ui.mode(k); ui.panel(null); ballView.clear(); look.reset();
   rival.visible = k === 'match'; me.visible = true;
   if (k === 'match') { game.startMatch('player'); ui.score(game.match); }
   else if (k === 'practice') {
@@ -151,11 +152,11 @@ function onResult(d) {
 }
 
 // ---------- Frame loop ----------
-const turn = { x: 0, y: 0 };
+const look = new Look();
 const input = { move: { x: 0, z: 0 }, target: { x: 0.3, y: 0.7 } };
 const from = { x: 0.3, y: 0.7 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let last = performance.now(), acc = 0, clock = 0, look = 0, trailTick = 0, ratio = Math.min(devicePixelRatio || 1, 1.75), slow = 0, frames = 0, spent = 0;
+let last = performance.now(), acc = 0, clock = 0, trailTick = 0, ratio = Math.min(devicePixelRatio || 1, 1.75), slow = 0, frames = 0, spent = 0;
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -204,15 +205,8 @@ function frame(now) {
   if (kind || ui.shown === 'over') {
     const p = game.player, b = game.ball;
     camera.position.set(p.x, EYE.y, p.z + EYE.back);
-    // Look up only when a lob would leave the top of the view.
-    let want = 0;
-    if (game.ballOn && b.p.z < p.z) want = clamp(Math.atan2(b.p.y - EYE.y, p.z - b.p.z + EYE.back) - 0.3, 0, 0.5);
-    look += (want - look) * Math.min(1, dt * 6);
-    // Turn gently towards the paddle. Aiming uses a fixed view, so this never moves the paddle.
-    const f = settings.follow ? 1 : 0, k = 1 - Math.exp(-dt * 4);
-    turn.y += (clamp(-game.paddle.x * 0.095, -0.13, 0.13) * f - turn.y) * k;
-    turn.x += (clamp((game.paddle.y - 1) * 0.07, -0.05, 0.07) * f - turn.x) * k;
-    camera.rotation.set(EYE.pitch + look + turn.x, turn.y, 0, 'YXZ'); camera.updateMatrixWorld();
+    if (playing()) look.update(resumeIn > 0 ? 0 : dt, game, settings.look, settings.head);
+    camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ'); camera.updateMatrixWorld();
     // Let the ball show through the paddle when the paddle covers it.
     let fade = 1;
     if (game.phase === 'rally' && b.p.z < game.paddle.pose.p.z) {
@@ -243,4 +237,4 @@ function frame(now) {
 toMenu();
 requestAnimationFrame(t => { last = t; frame(t); ui.booted(); });
 // Handy for automated browser tests.
-window.pickleball = { game, view, renderer, camera, get mouse() { return mouse; } };
+window.pickleball = { game, view, renderer, camera, look, get mouse() { return mouse; } };
