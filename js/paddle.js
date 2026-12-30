@@ -1,5 +1,5 @@
-// Turns the mouse position into a moving paddle. There is no knowledge of the
-// ball in this file: position, swing and face angle depend on the mouse only.
+// Turns the mouse position into a moving paddle. swing.js reads the swipe and
+// makes the shot; game.js adds a little help towards an incoming ball (ox, oy).
 import { V, clamp, lerp, add, cross, mad, mul, norm, dot, smooth } from './vec.js';
 
 export const EYE = { y: 1.62, back: 0.35, pitch: -13 * Math.PI / 180 };
@@ -43,6 +43,7 @@ export class PlayerPaddle {
     this.x = 0.3; this.y = 0.9; this.vx = 0; this.vy = 0;
     this.tx = 0.3; this.ty = 0.9;
     this.depth = 0; this.pitch = 0; this.yaw = 0; this.speed = 0;
+    this.ox = this.oy = this.oz = 0;             // help from the game towards an incoming ball
     this.hand = 1;
     this.holdDepth = false;               // no forward reach while waiting to serve
     this.pose = this.build(V(0, 0, 8), V());
@@ -82,10 +83,11 @@ export class PlayerPaddle {
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const n = V(Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp);
     // Handle points back to the hand; the tip swings outward on either side.
-    const dx = this.x - 0.12 * this.hand;
-    const roll = Math.atan(dx / 0.4) * (1 + 0.45 * smooth(0.9, 0.3, this.y) + 0.25 * smooth(0.9, 0.2, this.y));
-    const p = V(body.x + this.x, this.y, Math.max(0.08, body.z - PLANE - this.depth));
+    const px = this.x + this.ox, py = this.y + this.oy;
+    const dx = px - 0.12 * this.hand;
+    const roll = Math.atan(dx / 0.4) * (1 + 0.45 * smooth(0.9, 0.3, py) + 0.25 * smooth(0.9, 0.2, py));
+    const p = V(body.x + px, py, Math.max(0.08, body.z - PLANE - this.depth + this.oz));
     const v = V(bodyV.x + this.vx, this.vy, bodyV.z - (this.fwd || 0));
-    return makePose(p, n, roll, v);
+    return Object.assign(makePose(p, n, roll, v), { roll });
   }
 }

@@ -6,7 +6,7 @@ import { REACH, solvePaddle, solveShotOver, stepBall } from './physics.js';
 import { makePose } from './paddle.js';
 import { inCourt } from './rules.js';
 
-const SPEED = 2.5, ACCEL = 7;
+const SPEED = 3.3, ACCEL = 10;
 const KITCHEN_FEET = COURT.kitchen + 0.12;
 const nothing = () => {};
 
@@ -30,10 +30,10 @@ export class AI {
   watch() {
     const g = () => gauss(this.rng);
     this.plan = null; this.swing = null; this.think = 0;
-    this.react = 0.3 + this.rng() * 0.2;
+    this.react = 0.2 + this.rng() * 0.14;
     this.err = { len: g() * 0.3, side: g() * 0.2, a: g() * 0.035, c: g() * 0.03, t: g() * 0.008 };
-    if (this.rng() < 0.05) this.err.a = 0.3;                  // clean miss
-    this.wild = this.rng() < 0.27 ? 2.8 : 1;                  // sprayed shot
+    if (this.rng() < 0.03) this.err.a = 0.3;                  // clean miss
+    this.wild = this.rng() < 0.16 ? 2.5 : 1;                  // sprayed shot
   }
 
   startServe(sx) {
@@ -77,7 +77,7 @@ export class AI {
       tx = (r() - 0.5) * 2.8 + foe.x * 0.25; tz = 3.7 + r() * 1.7; margin = 0.55 + r() * 0.6; Tmin = (tz - p.z) / 7.8;
     }
     const { v } = solveShotOver(p, tx, tz, margin, Tmin);
-    return this.disturb(v, 0.055 * this.wild, 0.06 * this.wild, 0.04 * this.wild);
+    return this.disturb(v, 0.045 * this.wild, 0.045 * this.wild, 0.03 * this.wild);
   }
   // Human error goes into the swing itself, so it shows up as a real mishit.
   disturb(v, yaw, power, lift) {

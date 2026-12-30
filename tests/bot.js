@@ -92,3 +92,38 @@ export class Bot {
     return best;
   }
 }
+
+// Someone new to the game: walks roughly behind the ring on the court, never
+// places the racket, and just swipes when the ball seems close.
+export class Novice {
+  constructor(rng, { timing = 0.06, angle = 0.3, power = 1.4 } = {}) {
+    Object.assign(this, { rng, timing, angle, power, t: 0, key: null, sw: null });
+    this.input = { move: { x: 0, z: 0 }, target: { x: 0.35, y: 0.55 } };
+  }
+  update(dt, game) {
+    this.t += dt;
+    const I = this.input, p = game.player, r = game.rally, g = s => gauss(this.rng) * s;
+    I.move.x = I.move.z = 0;
+    const key = game.phase + (r ? r.hits : '');
+    if (key !== this.key) { this.key = key; this.sw = null; this.wait = 0.35 + this.rng() * 0.15; this.late = g(this.timing); this.lazy = this.rng() < 0.03; this.spot = null; }
+    this.wait -= dt;
+    const plan = (at, ang, sp) => { this.sw = { at, dx: Math.sin(ang), dy: Math.cos(ang), sp: Math.max(1.5, sp) }; };
+    if (game.phase === 'serve' && !this.sw && this.wait < -0.5) plan(this.t + 0.4, g(this.angle), 4.5 + g(this.power));
+    if (game.phase === 'rally' && r.last === 'ai' && !r.result && this.wait < 0) {
+      if (game.landing && !this.spot) this.spot = { x: game.landing.x + g(0.25), z: game.landing.z + 2.3 + g(0.4) };
+      if (this.spot) {
+        const ex = this.spot.x - (this.spot.x > p.x ? 0.4 : -0.4) - p.x, ez = this.spot.z - p.z;
+        if (Math.abs(ex) > 0.3) I.move.x = Math.sign(ex);
+        if (Math.abs(ez) > 0.3) I.move.z = Math.sign(ez);
+      }
+      const eta = (p.z - 1.1 - game.ball.p.z) / Math.max(3, game.ball.v.z);
+      if (!this.sw && !this.lazy && r.bounces === 1 && eta < 0.12) plan(this.t + eta + this.late, g(this.angle * 1.6), 4.5 + g(this.power));
+    }
+    const s = this.sw, hx = 0.35, hy = game.phase === 'serve' ? SERVE_Y : 0.8;
+    let d = -0.3;
+    if (s) { d = clamp((this.t - s.at) * s.sp, -0.3, 0.4); if (this.t - s.at > 0.6) this.sw = null; }
+    const k = s && d > -0.3 ? 1 : 1 - Math.exp(-dt * 9);
+    I.target.x += (hx + (s ? s.dx : 0) * d - I.target.x) * k; I.target.y += (hy + (s ? s.dy : 1) * d - I.target.y) * k;
+    return I;
+  }
+}

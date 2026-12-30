@@ -20,14 +20,22 @@ For GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (r
 | Mouse | Moves the paddle, and moving it is the swing |
 | Esc | Pause |
 
-A ring on the court shows where the ball will bounce. Swings that are slightly early, late or wide still hit the ball.
+## How a swing works
 
-To serve, swipe the paddle up through the floating ball, diagonally towards the lit court. The aim is never corrected: each shot depends on paddle angle, swing direction, swing speed and contact point.
+Any quick swipe is a swing. No clicks.
+
+- **Direction:** up hits straight, up and to a side aims there.
+- **Speed:** faster swipes hit harder and deeper. A slow, short one is a dink.
+- **Slope:** swiping up adds height and topspin, swiping down gives a flat slice.
+- **Timing and placement:** early pulls the ball across, late pushes it wide, and a racket far from the ball gives a weaker shot.
+
+The game helps with what a flat screen hides: the racket drifts towards the incoming ball, the player takes a small step to it, and a swing that is a little early or late still connects. The ball then flies with real gravity, drag and spin. A ring on the court shows where it will bounce. To serve, swipe up through the floating ball.
 
 ## Code
 
 - `js/physics.js`: ball flight, spin, bounce, net, net cord, swept paddle collision (240 steps per second)
-- `js/paddle.js`: mouse position to paddle position, swing and face angle
+- `js/paddle.js`: mouse position to paddle position
+- `js/swing.js`: reads the swipe and plans the shot
 - `js/rules.js`: faults, serving and scoring
 - `js/ai.js`: the opponent, which swings a paddle through the same physics
 - `js/game.js`: the simulation, with no browser code
