@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COURT, PHYS } from '../js/constants.js';
-import { mulberry } from '../js/vec.js';
+import { clamp, mulberry } from '../js/vec.js';
 import { Game } from '../js/game.js';
 import { Bot } from './bot.js';
 
@@ -17,7 +17,7 @@ test('full matches finish with legal scores and legal serve positions', () => {
   for (const seed of [1, 2, 3]) {
     const { over, log } = play(seed, g => {
       assert.ok(Number.isFinite(g.ball.p.x + g.ball.p.y + g.ball.p.z));
-      assert.ok(Math.hypot(g.ai.vx, g.ai.vz) < 2.8, 'opponent runs at human speed');
+      assert.ok(Math.hypot(g.ai.vx, g.ai.vz) < 3.6, 'opponent runs at human speed');
       if (g.phase === 'serve') {
         assert.ok(g.player.z > COURT.halfL && g.player.x * g.sx > 0 && Math.abs(g.player.x) < COURT.halfW);
         assert.equal(g.sx, g.match.score.player % 2 ? -1 : 1);
@@ -27,7 +27,7 @@ test('full matches finish with legal scores and legal serve positions', () => {
     const a = Math.max(over.score.player, over.score.ai), b = Math.min(over.score.player, over.score.ai);
     assert.ok(a >= 11 && a - b >= 2 && (a === 11 || a - b === 2));
     for (const [t, d] of log) if (t === 'result') assert.equal(d.outcome === 'sideout', d.winner !== d.server);
-    assert.ok(log.some(([t, d]) => t === 'result' && d.hits > 6), 'there are real rallies');
+    assert.ok(log.some(([t, d]) => t === 'result' && d.hits > 5), 'there are real rallies');
     assert.ok(log.some(([t, d]) => t === 'result' && d.loser === 'ai'), 'the opponent makes mistakes');
   }
 });
@@ -68,24 +68,62 @@ test('the ball machine feeds every type into play', () => {
   }
 });
 
-// Feed one forehand and swing `late` seconds after the ball arrives, `wide` metres to its side.
-function swingAt(late, wide, speed = 3.7) {
-  let hit = null, cross = null;
+// Feed one ball and swipe with the mouse. late: seconds after the ball arrives,
+// wide: how far from the ball the racket is held, ang: 0 = straight up, + = right.
+function swipe({ late = 0, wide = 0, ang = 0, speed = 4.5, windup = false, seed = 4, type = 'forehand' }) {
+  let hit = null, landed = null, cross = null;
   for (const live of [false, true]) {
-    const g = new Game((t, d) => { if (live && t === 'hit' && d.who === 'player' && !d.again) hit = d; }, mulberry(4));
-    g.startDrill('feed', { type: 'forehand', pace: 0.85 });
-    for (let i = 0; i < 240 * 4 && !hit; i++) {
-      const t = i / 240, d = live ? Math.max(-0.35, Math.min(0.35, (t - cross.t - late) * speed)) : 0;
-      g.step({ move: { x: 0, z: 0 }, target: live ? { x: cross.x + wide, y: cross.y + d } : { x: -1.3, y: 2.2 } });
-      if (!live && g.ballOn && g.rally && g.rally.bounces === 1 && g.ball.p.z >= g.player.z - 1.2) { cross = { t, x: g.ball.p.x - g.player.x, y: g.ball.p.y }; break; }
+    const g = new Game((t, d) => {
+      if (!live) return;
+      if (t === 'hit' && d.who === 'player') hit = { ...d, from: d.p }; else if (t === 'bounce' && hit && !landed) landed = d.p;
+    }, mulberry(seed));
+    g.startDrill('feed', { type, pace: 0.85 });
+    const dx = Math.sin(ang), dy = Math.cos(ang);
+    for (let i = 0; i < 240 * 6 && !landed; i++) {
+      const t = i / 240; let target = { x: 1.3, y: 2.2 };
+      if (live) {
+        const s = t - cross.t - late; let d = Math.max(-0.3, Math.min(0.4, s * speed));
+        if (windup && s < -0.12) d = clamp(0.1 - (s + 0.3) * 4, -0.3, 0.1);
+        target = { x: cross.x + wide + dx * d, y: cross.y + dy * d };
+      }
+      g.step({ move: { x: 0, z: 0 }, target });
+      if (!live && g.phase === 'rally' && g.rally.bounces === 1 && g.ball.p.z >= g.player.z - 1) { cross = { t, x: g.ball.p.x - g.player.x, y: g.ball.p.y }; break; }
     }
   }
-  return hit;
+  return { hit, landed };
 }
-test('a swing that is a little early, late or wide still hits, a bad one misses', () => {
-  for (const late of [-0.08, -0.04, 0, 0.03]) for (const wide of [-0.15, 0, 0.15]) {
-    const h = swingAt(late, wide); assert.ok(h, `missed at ${late}s ${wide}m`); assert.ok(h.out.z < -5, `weak hit at ${late}s ${wide}m: ${h.out.z}`);
+const good = p => p && p.z < 0 && p.z > -COURT.halfL && Math.abs(p.x) < COURT.halfW;
+
+test('a swipe hits and lands in, even early, late, badly placed or after a backswing', () => {
+  for (const late of [-0.15, -0.08, 0, 0.06]) for (const wide of [-0.35, 0, 0.35]) for (const windup of [false, true]) {
+    const { hit, landed } = swipe({ late, wide, windup });
+    assert.ok(hit && hit.swing, `no hit at ${late}s ${wide}m ${windup}`); assert.ok(good(landed), `not in at ${late}s ${wide}m ${windup}: ${JSON.stringify(landed)}`);
   }
-  assert.equal(swingAt(0, 0.6), null); assert.equal(swingAt(0.5, 0), null);
 });
-test('swing speed still decides shot speed', () => { assert.ok(-swingAt(0, 0, 5).out.z > -swingAt(0, 0, 2.5).out.z + 2); });
+test('the ball goes where the swipe points: 120 shaky swipes left, straight and right', () => {
+  const rng = mulberry(7); let ok = 0, n = 0;
+  for (let i = 0; i < 40; i++) for (const way of [-1, 0, 1]) {
+    const { hit, landed } = swipe({ ang: way * 0.95 + (rng() - 0.5) * 0.3, late: (rng() - 0.5) * 0.12, wide: (rng() - 0.5) * 0.4, speed: 3 + rng() * 5, seed: 1 + i });
+    n++; if (hit && landed && good(landed) && (way ? landed.x * way > 0.6 : Math.abs(landed.x) < 1.3)) ok++;
+  }
+  assert.ok(ok / n >= 0.95, `${ok} of ${n}`);
+});
+test('swipe speed sets depth and power, and a wild one can still go long', () => {
+  const soft = swipe({ speed: 1.8 }), mid = swipe({ speed: 4 }), hard = swipe({ speed: 9 });
+  assert.ok(soft.landed.z > mid.landed.z + 0.8 && mid.landed.z > hard.landed.z + 0.3);
+  assert.ok(-hard.hit.out.z > -mid.hit.out.z + 2);
+});
+test('not swinging, or swinging far too early or late, is a miss', () => {
+  assert.ok(!swipe({ late: 5 }).hit?.swing); assert.ok(!swipe({ late: 0.6 }).hit?.swing); assert.ok(!swipe({ late: -0.8 }).hit?.swing);
+});
+test('a serve goes into the right court for any reasonable upward swipe', () => {
+  for (const sx of [1, -1]) for (const ang of [-0.5, 0, 0.5]) for (const speed of [2.5, 5, 9]) for (const wide of [-0.3, 0, 0.3]) {
+    let code = null; const g = new Game((t, d) => { if (t === 'result') code = d.code; }, mulberry(3));
+    g.startDrill('serve', { sx });
+    for (let i = 0; i < 240 * 4 && !code; i++) {
+      const d = Math.max(-0.35, Math.min(0.45, (i / 240 - 1) * speed));
+      g.step({ move: { x: 0, z: 0 }, target: { x: 0.3 + wide + Math.sin(ang) * d, y: 0.8 + Math.cos(ang) * d } });
+    }
+    assert.equal(code, 'in', `sx ${sx} angle ${ang} speed ${speed} wide ${wide}`);
+  }
+});

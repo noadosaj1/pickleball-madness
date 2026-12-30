@@ -112,8 +112,8 @@ function onEvent(type, d) {
   if (type === 'hit') {
     sound.paddle(d.speed, d.q, d.edge, pan, d.who === 'ai');
     if (d.who === 'player') lastSpeed = Math.hypot(d.out.x, d.out.y, d.out.z);
-    if (d.snap) me.snap.copy(d.snap);
-    ui.hint('');
+    if (d.swing) { me.snap.copy(d.snap); me.face = d.n; me.turn = 1; }
+    if (kind === 'practice' && d.swing) ui.hint(d.timing ? (d.timing > 0 ? 'A little early' : 'A little late') : 'Good timing'); else ui.hint('');
   } else if (type === 'bounce') { sound.bounce(d.speed, pan, far); if (d.speed > 1) ballView.mark(d.p); }
   else if (type === 'net') { sound.net(d.speed, pan); world.net.hit(d.p, d.speed, -d.p.z); }
   else if (type === 'cord') { sound.cord(d.speed, pan); world.net.hit(d.p, d.speed * 0.6, -d.p.z); }
@@ -132,7 +132,7 @@ function onServe(who) {
     const mp = m.matchPoint, s = m.score;
     ui.call(`${s[m.server]} – ${s[m.server === 'player' ? 'ai' : 'player']}`, mp ? `Match point, ${NAME[mp].toLowerCase()}` : who === 'player' ? 'Your serve' : 'Rival serves', '', 1.3);
   }
-  if (who === 'player' && kind !== 'tutorial') ui.hint(`Swipe up through the ball and to the ${game.sx > 0 ? 'left' : 'right'}, into the lit court`);
+  if (who === 'player' && kind !== 'tutorial') ui.hint('Swipe up through the ball. Tilt the swipe left or right to aim');
   else ui.hint('');
 }
 function onResult(d) {
