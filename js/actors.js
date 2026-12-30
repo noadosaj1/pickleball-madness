@@ -106,13 +106,15 @@ export class PlayerView {
     flat(new THREE.Mesh(part([[-0.012, 0], [-0.008, 0.018], [0.004, 0.028], [0.02, 0.0305], [0.036, 0.0275], [0.052, 0.0255], [0.075, 0.026]]), skin));
     flat(new THREE.Mesh(part([[0.054, 0.024], [0.055, 0.0295], [0.059, 0.0315], [0.078, 0.0325], [0.1, 0.0325], [0.106, 0.031], [0.11, 0.027], [0.112, 0.018], [0.1125, 0]]), band));
     shade(this.fist); shade(this.wrist);
-    this.dir = new V3(0, -1, 0); this.aim = new V3(); this.axis = new V3(); this.turn = 0; this.twist = 0; this.face = null; this.fade = 1;
+    this.dir = new V3(0, -1, 0); this.aim = new V3(); this.axis = new V3(); this.snap = new V3(); this.turn = 0; this.face = null; this.fade = 1;
   }
   set visible(v) { this.paddle.visible = v; }
   update(real, body, hand, fade, dt) {
-    // Around contact the wrist turns the face to the angle of the shot, then eases back.
-    this.turn *= Math.exp(-dt * 7); this.twist += (this.turn - this.twist) * (1 - Math.exp(-dt * 32));
-    const pose = this.face && this.twist > 0.01 ? makePose(real.p, norm(lerpV(real.n, this.face, this.twist)), real.roll, real.v) : real;
+    // At contact the drawn paddle meets the ball at the angle of the shot, then eases back.
+    this.snap.multiplyScalar(Math.exp(-dt * 9)); this.turn *= Math.exp(-dt * 9);
+    const p = { x: real.p.x + this.snap.x, y: real.p.y + this.snap.y, z: real.p.z + this.snap.z };
+    const n = this.face && this.turn > 0.01 ? norm(lerpV(real.n, this.face, this.turn)) : real.n;
+    const pose = n === real.n ? { ...real, p } : makePose(p, n, real.roll, real.v);
     applyPose(this.paddle, pose);
     this.fist.scale.set(hand * 1.12, 1.12, 1.12);
     // The wrist points back to the player's shoulder and trails a fast swing a little,
