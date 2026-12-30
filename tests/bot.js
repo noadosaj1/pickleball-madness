@@ -5,8 +5,7 @@ import { stepBall } from '../js/physics.js';
 import { gauss, clamp } from '../js/vec.js';
 import { SERVE_Y } from '../js/game.js';
 import { inCourt } from '../js/rules.js';
-import { Look } from '../js/look.js';
-import { EYE, fovFor, mouseToPlane } from '../js/paddle.js';
+import { EYE, PLANE } from '../js/paddle.js';
 
 export class Bot {
   constructor(rng, { timing = 0.018, aim = 0.035 } = {}) {
@@ -130,26 +129,24 @@ export class Novice {
   }
 }
 
-// Keeps the cursor on the ball as it is drawn on the screen, through the moving camera,
-// and swipes from there. With walk: false the feet are left to the game.
+// Steers the racket it sees over the ball it sees, a little behind and never exactly, and
+// swipes from there. With walk: false the feet never move. aside: metres it points beside the ball.
 export class Follower extends Novice {
-  constructor(rng, { walk = true, look = 'paddle', ...rest } = {}) {
-    super(rng, rest); this.walk = walk; this.mode = look; this.look = new Look(); this.at = { x: 0.35, y: 0.8 }; this.view = { aspect: 4 / 3, sens: 1 };
+  constructor(rng, { walk = true, quick = 7, aside = 0, sloppy = 0.12, fight = 0, ...rest } = {}) {
+    super(rng, rest); Object.assign(this, { walk, quick, aside, sloppy, fight, at: { x: 0.35, y: 0.8 }, ex: 0, ey: 0, shot: null });
   }
   update(dt, game) {
-    const I = super.update(dt, game), p = game.player, b = game.ball.p, L = this.look, s = this.sw;
-    L.update(dt, game, this.mode, 0.8);
+    const I = super.update(dt, game), p = game.player, b = game.ball.p, pd = game.paddle, s = this.sw, r = game.rally;
     if (game.phase === 'serve') return I;
     const d = s ? clamp((this.t - s.at) * s.sp, -0.3, 0.4) : -0.3, move = this.walk ? I.move : { x: 0, z: 0 };
     if (d > -0.3) return { move, target: { x: this.at.x + s.dx * (d + 0.3), y: this.at.y + s.dy * (d + 0.3) } };
-    if (game.phase === 'rally' && game.rally.last === 'ai') {
-      const x = b.x - p.x, y = b.y - EYE.y, z = p.z + EYE.back - b.z, cy = Math.cos(L.yaw), sy = Math.sin(L.yaw), cp = Math.cos(L.pitch), sp = Math.sin(L.pitch);
-      const f = z * cy - x * sy, fwd = f * cp + y * sp, th = Math.tan(fovFor(this.view.aspect) / 2);
-      if (fwd > 0.2) {
-        const m = mouseToPlane(clamp((x * cy + z * sy) / fwd / th / this.view.aspect, -1, 1), clamp((y * cp - f * sp) / fwd / th, -1, 1), this.view), k = 1 - Math.exp(-dt * 9);
-        this.at.x += (m.x - this.at.x) * k; this.at.y += (m.y - this.at.y) * k;
-      }
+    if (game.phase === 'rally' && r.last === 'ai') {
+      if (this.shot !== r.hits) { this.shot = r.hits; this.ex = this.g(this.sloppy); this.ey = this.g(this.sloppy) - 0.15; }
+      const D = PLANE + EYE.back, k = D / Math.max(D, p.z + EYE.back - b.z), sx = (b.x - p.x) * k, sy = EYE.y + (b.y - EYE.y) * k;
+      const f = 1 - Math.exp(-dt * this.quick), x = sx + this.ex - (Math.sign(sx) || 1) * this.aside;
+      this.at.x = clamp(this.at.x + (x - pd.x - pd.ox * this.fight) * f, -1.4, 1.4); this.at.y = clamp(this.at.y + (sy + this.ey - pd.y - pd.oy * this.fight) * f, 0.07, 2.25);
     }
     return { move, target: { ...this.at } };
   }
+  g(s) { return gauss(this.rng) * s; }
 }
