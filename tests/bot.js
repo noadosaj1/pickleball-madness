@@ -133,12 +133,12 @@ export class Novice {
 // Keeps the cursor on the ball as it is drawn on the screen, through the moving camera,
 // and swipes from there. With walk: false the feet are left to the game.
 export class Follower extends Novice {
-  constructor(rng, { walk = true, ...rest } = {}) {
-    super(rng, rest); this.walk = walk; this.look = new Look(); this.at = { x: 0.35, y: 0.8 }; this.view = { aspect: 4 / 3, sens: 1 };
+  constructor(rng, { walk = true, look = 'paddle', ...rest } = {}) {
+    super(rng, rest); this.walk = walk; this.mode = look; this.look = new Look(); this.at = { x: 0.35, y: 0.8 }; this.view = { aspect: 4 / 3, sens: 1 };
   }
   update(dt, game) {
     const I = super.update(dt, game), p = game.player, b = game.ball.p, L = this.look, s = this.sw;
-    L.update(dt, game, 'mix', 0.8);
+    L.update(dt, game, this.mode, 0.8);
     if (game.phase === 'serve') return I;
     const d = s ? clamp((this.t - s.at) * s.sp, -0.3, 0.4) : -0.3, move = this.walk ? I.move : { x: 0, z: 0 };
     if (d > -0.3) return { move, target: { x: this.at.x + s.dx * (d + 0.3), y: this.at.y + s.dy * (d + 0.3) } };

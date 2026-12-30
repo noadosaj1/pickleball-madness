@@ -19,7 +19,6 @@ const HELP = {
   hold: 0.24,              // a swing finished this many seconds before the ball arrives still counts
   drift: 0.9,              // share of the way the racket drifts before the player swings
   arm: 1.5,                // furthest the help can carry the racket from the mouse
-  step: 2.1,               // speed of the small automatic step towards the ball
   near: 0.08,              // close enough to the edge of the racket to pass for a touch
   miss: 0.35,              // still further than this from the racket's edge is a miss
   late: 0.1,               // longest a swing waits for the racket to meet the ball
@@ -235,31 +234,20 @@ export class Game {
     this.ballEvent('hit', { p: copy(b.p), speed, q: smooth(0.35, 1.3, wide), edge: 0, who: 'player', out: copy(b.v), swing: true, n, timing, again });
   }
 
-  // While a ball comes in, the racket drifts towards the spot where it will arrive
-  // and the player takes a small step to a comfortable distance.
-  lendAHand(dt, input) {
+  // While a ball comes in, the racket drifts towards the spot where it will arrive.
+  // The feet are the player's own: only the keys move them.
+  lendAHand(dt) {
     const pd = this.paddle, p = this.player, r = this.rally;
-    let goal = null, wait = 9, best = null;
+    let goal = null, wait = 9;
     this.cushion = false;
-    this.walk = null;                                          // no step of its own once the ball is hit
     if (this.phase === 'rally' && r.last === 'ai' && this.path) {
       let hit = null;
       for (const q of this.path) {
         const left = q.t - this.clock;
         if (left < -0.02 || (q.n === 0 && (r.hits <= 2 || this.pathOut))) continue;
-        if (!hit && q.z >= p.z - PLANE) hit = q;
-        // The most comfortable place to meet it: waist high, in front, little running.
-        const sx = q.x - p.x > 0 ? 0.45 : -0.45, ex = q.x - sx - p.x, ez = q.z + PLANE - p.z;
-        if (q.n === 0 && p.z + ez < COURT.kitchen + 0.3) continue;
-        const cost = Math.abs(q.y - 0.85) + Math.max(0, Math.hypot(ex, ez) - 0.25 - left * 3) * 6 + Math.hypot(ex, ez) * 0.35 + (q.n ? 0 : 0.5);
-        if (!best || cost < best.cost) best = { cost, ex, ez };
+        if (q.z >= p.z - PLANE) { hit = q; break; }
       }
       if (hit && hit.n < 2 && hit.y < 2.3) { goal = hit; wait = hit.t - this.clock; }
-      if (best && !this.pathOut) {
-        // Never against the keys, and never far.
-        const ok = (want, key) => Math.abs(want) > 0.15 && Math.abs(want) < 1.9 && want * key >= 0;
-        this.walk = { x: ok(best.ex, input.move.x) ? clamp(best.ex * 4, -1, 1) : 0, z: ok(best.ez, input.move.z) ? clamp(best.ez * 4, -1, 1) : 0 };
-      }
     }
     this.moveArm(dt, goal, wait);
   }
@@ -333,8 +321,7 @@ export class Game {
     let mx = input.move.x, mz = input.move.z;
     const m = Math.hypot(mx, mz);
     if (m > 1) { mx /= m; mz /= m; }
-    const h = this.walk, wx = mx * WALK + (h && Math.abs(mx) < 0.1 ? h.x * HELP.step : 0), wz = mz * WALK + (h && Math.abs(mz) < 0.1 ? h.z * HELP.step : 0);
-    const ex = wx - p.vx, ez = wz - p.vz, e = Math.hypot(ex, ez);
+    const ex = mx * WALK - p.vx, ez = mz * WALK - p.vz, e = Math.hypot(ex, ez);
     const lim = (m > 0.01 ? ACCEL : BRAKE) * dt, k = e > lim ? lim / e : 1;
     p.vx += ex * k; p.vz += ez * k;
     p.x += p.vx * dt; p.z += p.vz * dt;
@@ -355,7 +342,7 @@ export class Game {
     if (this.phase === 'idle') return;
     this.t += dt; this.volleyT += dt; this.clock += dt; this.soft -= dt;
     const pd = this.paddle;
-    this.lendAHand(dt, input);
+    this.lendAHand(dt);
     this.movePlayer(dt, input);
     pd.holdDepth = this.phase === 'serve' || this.phase === 'setup';
     pd.step(dt, input.target, this.player, V(this.player.vx, 0, this.player.vz));

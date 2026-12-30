@@ -166,6 +166,15 @@ test('in a match too, a mouse that follows the ball swings at it instead of bump
   }
   assert.ok(swings / shots > 0.78, `${swings} of ${shots}`); assert.ok(bumps / shots < 0.04, `${bumps} bumps in ${shots}`);
 });
+test('the player only moves when the keys say so', () => {
+  const rng = mulberry(1), bot = new Follower(rng, { walk: false }), g = new Game(() => {}, rng); let at = null;
+  g.startDrill('feed', { type: 'drive', pace: 0.85 });
+  for (let i = 0; i < 240 * 40; i++) {
+    g.step(bot.update(PHYS.dt, g));
+    if (g.phase === 'setup') at = null;
+    else if (!at) at = { x: g.player.x, z: g.player.z }; else assert.ok(Math.hypot(g.player.x - at.x, g.player.z - at.z) < 1e-9);
+  }
+});
 test('a ball much too far away is an honest miss', () => {
   for (const wide of [-2.2, 2.2]) assert.ok(!swipe({ wide }).hit, `hit from ${wide} m`);
 });

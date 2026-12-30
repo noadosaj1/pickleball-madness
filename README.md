@@ -29,7 +29,7 @@ Any quick swipe is a swing. No clicks.
 - **Slope:** swiping up adds height and topspin, swiping down gives a flat slice.
 - **Timing and placement:** early pulls the ball across, late pushes it wide, and a racket far from the ball gives a weaker shot.
 
-The game helps with what a flat screen hides: the racket drifts towards the incoming ball, the player takes a small step to it, and a swing that is a little early or late bends into the ball. The help speeds up and slows down like an arm and never jumps, so a ball that is much too far away is missed. The ball then flies with real gravity, drag and spin. A ring on the court shows where it will bounce. To serve, swipe up through the floating ball.
+The game helps with what a flat screen hides: the racket drifts towards the incoming ball, and a swing that is a little early or late bends into the ball. The help speeds up and slows down like an arm and never jumps, and walking is up to you, so a ball that is much too far away is missed. The ball then flies with real gravity, drag and spin. A ring on the court shows where it will bounce. To serve, swipe up through the floating ball.
 
 ## Code
 
