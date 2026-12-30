@@ -25,6 +25,8 @@
   </button>
   <div id="call" role="status" aria-live="polite"><strong></strong><span></span></div>
   <div id="hint"></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="swipe" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20V5M6 11l6-6 6 6"/></svg></div>
   <div id="coach" hidden>
     <div class="steps"></div><h3></h3><p></p>
     <div class="foot"><em></em><button type="button" id="coachNext"></button></div>
@@ -33,18 +35,15 @@
 
 <div id="shade" hidden>
   <section id="menu" class="panel" hidden>
-    <h1>Pickleball<br><mark>Madness</mark></h1>
+    <h1>Pickleball <br><mark>Madness</mark></h1>
     <nav>
       <button type="button" class="primary" data-go="match">Play a match</button>
       <button type="button" data-go="practice">Ball machine</button>
       <button type="button" data-go="tutorial">Tutorial</button>
       <button type="button" data-go="settings">Settings</button>
     </nav>
-    <dl class="keys">
-      <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move</dd></div>
-      <div><dt>Mouse</dt><dd>Paddle and swing</dd></div>
-      <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
-    </dl>
+    <dl class="keys"></dl>
+    <p class="turn">Turn your phone sideways for a wider view.</p>
     <button type="button" class="quiet" data-go="news">What's new</button>
   </section>
 
@@ -70,7 +69,7 @@
 
   <section id="settings" class="panel" hidden>
     <h2>Settings</h2>
-    <label class="slide"><span>Mouse sensitivity</span><output id="sensOut"></output><input id="sens" type="range" min="0.8" max="2" step="0.05"></label>
+    <label class="slide"><span id="sensName">Mouse sensitivity</span><output id="sensOut"></output><input id="sens" type="range" min="0.8" max="2" step="0.05"></label>
     <label class="slide"><span>Volume</span><output id="volOut"></output><input id="vol" type="range" min="0" max="1" step="0.05"></label>
     <fieldset><legend>Paddle hand</legend>
       <label><input type="radio" name="hand" value="-1"><span>Left</span></label>

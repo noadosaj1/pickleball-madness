@@ -6,14 +6,32 @@ export class UI {
     this.shown = null;
     document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { b.blur(); on(b.dataset.go); } });
     $('#news').addEventListener('click', e => { if (e.target === e.currentTarget) on('newsClose'); });
-    $('#pauseBtn').addEventListener('click', e => { e.currentTarget.blur(); on('pause'); });
-    $('#coachNext').addEventListener('click', e => { e.currentTarget.blur(); on('coachNext'); });
+    // While the other thumb is on the screen a phone sends no click, so a finger acts on lifting.
+    const tap = (b, cmd) => {
+      let at = -1e9;
+      b.addEventListener('pointerup', e => { if (e.pointerType === 'touch') { at = e.timeStamp; b.blur(); on(cmd); } });
+      b.addEventListener('click', e => { if (e.timeStamp - at > 700) { b.blur(); on(cmd); } });
+    };
+    tap($('#pauseBtn'), 'pause'); tap($('#coachNext'), 'coachNext');
   }
   panel(id) {
     this.shown = id; $('#shade').hidden = !id;
     for (const p of PANELS) $('#' + p).hidden = p !== id;
     document.body.classList.toggle('playing', !id);
     $('#hud').hidden = id === 'menu' || id === 'practice' || id === 'over';
+  }
+  controls(touch, hand) {
+    const c = document.body.classList; c.toggle('touch', !!touch); c.toggle('lefty', hand < 0);
+    const [a, b] = hand > 0 ? ['Left', 'Right'] : ['Right', 'Left'], row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`, key = k => `<kbd>${k}</kbd>`;
+    $('#sensName').textContent = touch ? 'Swipe sensitivity' : 'Mouse sensitivity';
+    $('.keys').innerHTML = touch ? row(`${a} thumb`, 'Move') + row(`${b} thumb`, 'Paddle and swing')
+      : row([...'WASD'].map(key).join(''), 'Move') + row('Mouse', 'Paddle and swing') + row(key('Esc'), 'Pause');
+  }
+  thumbs(t, size) {
+    const s = t.stick, el = $('#stick'); el.classList.toggle('on', !!s);
+    el.style.transform = s ? `translate(${s.x - el.offsetLeft - el.offsetWidth / 2}px, ${s.y - el.offsetTop - el.offsetHeight / 2}px)` : '';
+    el.firstElementChild.style.transform = `translate(${t.move.x * size}px, ${t.move.z * size}px)`;
+    $('#swipe').classList.toggle('on', !!t.aim);
   }
   mode(m) { $('#board').hidden = m !== 'match'; $('#drill').hidden = m !== 'practice'; $('#coach').hidden = m !== 'tutorial'; this.call(); this.hint(''); }
   score(match) {

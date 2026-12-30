@@ -68,3 +68,42 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
 #boot { position: absolute; inset: 0; display: grid; place-items: center; background: #0d2233; padding: 30px; text-align: center; } #boot.done { opacity: 0; transition: opacity .5s; pointer-events: none; }
 @media (max-height: 620px) { h1 { font-size: 52px; margin-bottom: 18px; } h2 { font-size: 34px; margin-bottom: 14px; } nav button { min-height: 44px; } .keys { margin-top: 18px; } #shade { padding-block: 14px; } }
 @media (prefers-reduced-motion: reduce) { #call, #hint { transition: none; } }
+
+/* Touch controls */
+#stick, #swipe { display: none; position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); border-radius: 50%; }
+.touch.playing :is(#stick, #swipe) { display: grid; place-items: center; }
+#stick { left: max(28px, env(safe-area-inset-left)); width: 124px; height: 124px; border: 2px solid rgba(255, 255, 255, .5); background: rgba(8, 22, 33, .28); opacity: .75; }
+#stick.on { opacity: 1; }
+#stick i { width: 54px; height: 54px; border-radius: 50%; background: rgba(255, 255, 255, .82); }
+#swipe { right: max(44px, env(safe-area-inset-right)); width: 84px; height: 84px; margin-bottom: 20px; border: 2px dashed rgba(255, 255, 255, .5); background: rgba(8, 22, 33, .2); transition: opacity .2s; }
+#swipe.on { opacity: 0; }
+.lefty #stick { left: auto; right: max(28px, env(safe-area-inset-right)); } .lefty #swipe { right: auto; left: max(44px, env(safe-area-inset-left)); }
+#shade { touch-action: pan-y; padding-left: max(6vw, 24px, env(safe-area-inset-left)); padding-right: max(6vw, 24px, env(safe-area-inset-right)); }
+.turn { display: none; margin-top: 16px; font-size: 15px; color: var(--soft); }
+
+/* Phones */
+@media (max-width: 600px) {
+  .touch .turn { display: block; }
+  h1 { font-size: 60px; margin-bottom: 24px; } h2 { font-size: 36px; margin-bottom: 18px; } nav { max-width: none; }
+  #board { width: 148px; } #board .row { height: 36px; grid-template-columns: 20px 1fr 42px; } #board b { font-size: 22px; }
+  #drill { gap: 12px; padding: 8px 12px; } #drill div { min-width: 44px; } #drill b { font-size: 21px; } #drill span { font-size: 13px; }
+  #hint { top: calc(max(18px, env(safe-area-inset-top)) + 90px); width: max-content; max-width: calc(100vw - 40px); font-size: 15px; }
+  #call { top: 24%; width: max-content; padding: 10px 20px; } #call strong { font-size: 26px; }
+  #coach { width: auto; right: max(78px, calc(env(safe-area-inset-right) + 58px)); padding: 12px 14px; font-size: 15px; } #coach h3 { font-size: 20px; margin: 8px 0 4px; }
+}
+@media (max-height: 480px) {
+  #menu { width: min(620px, 100%); } h1 { font-size: 46px; margin-bottom: 14px; } h1 br { display: none; } h2 { font-size: 28px; margin-bottom: 10px; }
+  #menu nav, #paused nav { grid-template-columns: 1fr 1fr; max-width: none; } #paused { width: min(520px, 100%); }
+  .keys { margin-top: 16px; } #menu .quiet { margin-top: 8px; }
+  #practice { width: min(640px, 100%); }
+  #settings { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; } #settings h2 { margin-bottom: 8px; } #settings nav.line { grid-area: 1 / 2; justify-self: end; margin: 0; }
+ fieldset { margin-bottom: 12px; } fieldset span { padding: 7px 13px; } nav.line { margin-top: 14px; }
+  #board { width: 148px; } #board .row { height: 34px; grid-template-columns: 20px 1fr 42px; } #board b { font-size: 21px; }
+  #drill { gap: 14px; padding: 6px 14px; } #drill div { min-width: 46px; } #drill b { font-size: 20px; } #drill span { font-size: 13px; }
+  #hint { max-width: calc(100vw - 420px); font-size: 15px; padding: 6px 14px; }
+  #call { top: 20%; padding: 8px 20px; } #call strong { font-size: 25px; } #call span { font-size: 15px; }
+  #coach { left: 50%; transform: translateX(-50%); width: min(470px, 56vw); padding: 10px 14px; font-size: 14px; line-height: 1.35; }
+  #coach h3 { font-size: 18px; margin: 6px 0 2px; } #coach .foot { margin-top: 6px; } #coachNext { padding: 5px 12px; font-size: 14px; }
+  .final b { font-size: 52px; } .final { margin-bottom: 10px; } .stats { margin-bottom: 14px; } #over nav { display: flex; max-width: none; }
+  #news { padding: 12px; } #news .card { width: min(620px, 100%); padding: 18px 22px; } #news ul { margin: 10px 0 14px; gap: 8px; }
+}
