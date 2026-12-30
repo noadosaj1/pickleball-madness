@@ -41,6 +41,7 @@ The game helps with what a flat screen hides: the racket drifts towards the inco
 - `js/ai.js`: the opponent, which swings a paddle through the same physics
 - `js/game.js`: the simulation, with no browser code
 - `js/world.js`, `js/actors.js`, `js/audio.js`, `js/ui.js`, `js/tutorial.js`, `js/main.js`: graphics, sound, menus and input
+- `js/news.js`: the "What's new" popup. Add an entry here with every update players can notice
 - `lib/`: Three.js r188 (MIT)
 
 ## Tests

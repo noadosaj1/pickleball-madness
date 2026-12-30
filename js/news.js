@@ -1,0 +1,17 @@
+// What players read in the "What's new" popup. For each update that players can notice,
+// add one entry at the top with the next id. The popup shows once per new id.
+export const NEWS = [
+  { id: 1, date: '30 December 2026', items: [
+    ['Smoother racket', 'It glides to the ball and your swing curves into it, with no more jumps when you hit.'],
+    ['Your view follows the play', 'You look towards the ball and your paddle. Change it or turn it off in Settings.'],
+    ['Swipe to swing', 'Swipe the mouse up as the ball arrives. Tilt your swipe left or right to aim.'],
+  ] },
+];
+
+// Entries newer than the last one seen, at most three so that the popup stays short.
+// Someone here for the first time only gets the latest.
+export const unseen = (seen, news = NEWS) => seen > 0 ? news.filter(n => n.id > seen).slice(0, 3) : news.slice(0, 1);
+
+const KEY = 'pickleball-madness-news';
+export function lastSeen() { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; } }
+export function markSeen() { try { localStorage.setItem(KEY, NEWS[0].id); } catch { /* storage blocked: it shows again next time */ } }
