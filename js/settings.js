@@ -4,7 +4,8 @@ import { RIVALS } from './ladder.js';
 import { LENGTHS } from './rules.js';
 const KEY = 'pickleball-madness';
 const VERSION = 2;
-export const settings = { sens: 1, volume: 0.7, hand: 1, look: 'paddle', head: 0.8, level: 'easy', length: 'blitz', replay: true, ladder: 0 };
+export const settings = { sens: 1, volume: 0.7, hand: 1, look: 'paddle', head: 0.8, level: 'easy', length: 'blitz', replay: true, ladder: 0, name: '' };
+export const tidyName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 export const LOOKS = ['mix', 'ball', 'paddle', 'off'];
 try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) settings.head = 0.4; } catch { /* keep the default */ }
 try {
@@ -14,6 +15,7 @@ try {
   if (Object.hasOwn(LEVELS, s.level)) settings.level = s.level;
   if (Object.hasOwn(LENGTHS, s.length)) settings.length = s.length;
   if (Number.isInteger(s.ladder)) settings.ladder = clamp(s.ladder, 0, RIVALS.length);      // rivals beaten so far
+  settings.name = tidyName(s.name);
   if (s.replay === false) settings.replay = false;
   if (s.hand === -1) settings.hand = -1;
   // Version 1 saved 'mix' for everyone, chosen or not. Since version 2 the paddle is the default.

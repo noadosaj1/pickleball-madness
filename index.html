@@ -39,6 +39,7 @@
     <h1>Pickleball <br><mark>Madness</mark></h1>
     <nav>
       <button type="button" class="primary" data-go="rival">Play a match</button>
+      <button type="button" data-go="friend">Play a friend</button>
       <button type="button" data-go="ladder">Boss ladder</button>
       <button type="button" data-go="practice">Ball machine</button>
       <button type="button" data-go="tutorial">Tutorial</button>
@@ -117,10 +118,39 @@
     <h2>Paused</h2>
     <nav>
       <button type="button" class="primary" data-go="resume">Resume</button>
-      <button type="button" data-go="restart">Restart</button>
+      <button type="button" data-go="restart" id="restart">Restart</button>
       <button type="button" data-go="settings">Settings</button>
       <button type="button" data-go="menu">Main menu</button>
     </nav>
+  </section>
+
+  <section id="friend" class="panel" hidden>
+    <h2>Play a friend</h2>
+    <p class="say" role="status" aria-live="polite"></p>
+    <div class="setup">
+      <label class="field"><span>Your name</span><input id="myName" type="text" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+      <div class="two">
+        <div>
+          <fieldset class="lengths"><legend>Start a game</legend>
+            <label><input type="radio" name="flength" value="blitz"><span><b>Blitz</b>1 set</span></label>
+            <label><input type="radio" name="flength" value="classic"><span><b>Classic</b>Best of 3</span></label>
+            <label><input type="radio" name="flength" value="marathon"><span><b>Marathon</b>Best of 5</span></label>
+          </fieldset>
+          <nav><button type="button" class="primary" data-go="friendHost">Get a code</button></nav>
+        </div>
+        <div>
+          <label class="field"><span>Join with a code</span><input id="joinCode" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label>
+          <nav><button type="button" data-go="friendJoin">Join</button></nav>
+        </div>
+      </div>
+    </div>
+    <div class="wait"><output class="code"></output><nav class="line"><button type="button" class="primary" data-go="friendShare">Send the link</button></nav></div>
+    <nav class="line"><button type="button" data-go="menu" id="friendBack">Back</button></nav>
+  </section>
+
+  <section id="waiting" class="panel" hidden>
+    <h2></h2><p>The match goes on when they are back.</p>
+    <nav class="line"><button type="button" data-go="menu">Leave the match</button></nav>
   </section>
 
   <section id="over" class="panel" hidden>
