@@ -3,7 +3,7 @@
 import { BALL, COURT, PADDLE, PHYS } from './constants.js';
 import { V, copy, clamp, len, smooth, lerp, sub } from './vec.js';
 import { REACH, makeBall, solveShot, stepBall } from './physics.js';
-import { PLANE, PlayerPaddle } from './paddle.js';
+import { EYE, PLANE, PlayerPaddle } from './paddle.js';
 import { SWING, SwingReader, faceFor, planShot } from './swing.js';
 import { Match, Rally, inCourt } from './rules.js';
 import { AI } from './ai.js';
@@ -18,9 +18,11 @@ const HELP = {
   behind: -0.5,            // and this far behind it
   hold: 0.24,              // a swing finished this many seconds before the ball arrives still counts
   drift: 0.9,              // share of the way the racket drifts before the player swings
+  area: 0.75,              // pointing this close to the ball gives full help,
+  edge: 1.0,              // fading to none at this distance
   arm: 1.5,                // furthest the help can carry the racket from the mouse
   near: 0.08,              // close enough to the edge of the racket to pass for a touch
-  miss: 0.35,              // still further than this from the racket's edge is a miss
+  miss: 0.25,              // still further than this from the racket's edge is a miss
   late: 0.1,               // longest a swing waits for the racket to meet the ball
 };
 export const SERVE_Y = 0.8;
@@ -35,7 +37,7 @@ export class Game {
     this.ball = makeBall();
     this.ballOn = false;
     this.phase = 'idle'; this.mode = 'idle'; this.t = 0;
-    this.clock = 0; this.soft = 0; this.landing = null; this.path = null; this.shot = null; this.mx = 0.3; this.my = 0.9;
+    this.clock = 0; this.soft = 0; this.landing = null; this.path = null; this.shot = null; this.care = 0; this.mx = 0.3; this.my = 0.9;
     this.swing = new SwingReader();
     this.match = null; this.rally = null; this.drill = null;
     this.hand = 1; this.volleyT = 9;
@@ -210,8 +212,8 @@ export class Game {
     s.gap = gap.face;
     if (!last && !met && !(past && gap.face < HELP.near)) return true;
     this.shot = null;
-    // Much too far away: the racket reached for it and missed.
-    if (gap.face < HELP.miss) this.strike(s, s);
+    // Too far away: the racket reached for it, if it was pointing there at all, and missed.
+    if (gap.face < lerp(0.08, HELP.miss, this.care)) this.strike(s, s);
     return true;
   }
 
@@ -265,6 +267,10 @@ export class Game {
     // Following the ball with the mouse can look like a swing: until a real one is
     // accepted, the racket must not bump the ball away.
     this.cushion = near && !this.shot && !this.volleyFault() && front > -0.28;
+    // Help is for a racket that points at the ball. It fades in and out with a short delay,
+    // so that coming near the ball at the last moment never locks on to it.
+    const spot = this.nearBall(goal, wait, swinging ? s : null), want = smooth(HELP.edge, HELP.area, spot.d);
+    this.care += (want - this.care) * (1 - Math.exp(-dt / (want < this.care ? 0.05 : 0.1)));
     let x = 0, y = 0, z = 0, w = 7, top = 2.4, acc = 26;
     if (swinging) {
       const k = clamp((front - 0.2) / Math.max(3, b.v.z), 0, 0.1);          // where the ball is about to be
@@ -276,16 +282,17 @@ export class Game {
       }
       x = pd.ox + ex; y = pd.oy + ey;
       z = clamp(-front + REACH + pd.depth, this.shot ? -0.4 : 0, 0.45);   // forward only for a real swing
-      w = 45; top = 7; acc = 220;
+      x *= this.care; y *= this.care; z *= this.care;
+      w = 50; top = 8; acc = 280;
     } else if (goal) {
-      const k = HELP.drift * smooth(-0.4, 1.2, b.p.z) * smooth(1.3, 0.35, wait);
-      x = (goal.x - p.x - this.mx) * k; y = (goal.y - this.my) * k;
+      const k = this.care * HELP.drift * smooth(-0.4, 1.2, b.p.z) * smooth(1.3, 0.35, wait);
+      x = (spot.x - this.mx) * k; y = (spot.y - this.my) * k;
       const d = Math.hypot(x, y), rest = d > 0 ? Math.max(0, d - 0.05) / d : 0; x *= rest; y *= rest;
       w = lerp(8, 16, smooth(0.5, 0.15, wait)); top = 3; acc = 40;
       // Without a swing yet, the racket gives way with the ball for a moment, so that a
       // slightly late swing still drives it instead of a dead racket blocking it.
       if (near && !this.volleyFault() && front < 0.5) {
-        z = clamp(REACH + 0.03 - front + pd.depth, 0, 0.32 + pd.depth);
+        z = clamp(REACH + 0.03 - front + pd.depth, 0, 0.32 + pd.depth) * this.care;
         w = 30; top = 5.5; acc = 130;
       }
     }
@@ -293,6 +300,28 @@ export class Game {
     const d = Math.hypot(x, y); if (d > HELP.arm) { x *= HELP.arm / d; y *= HELP.arm / d; }
     x = clamp(pd.x + x, -HELP.reach, HELP.reach) - pd.x;
     pd.ease(dt, x, y, z, w, top, acc);
+  }
+
+  // The spot on the racket plane that the mouse points closest to, and how far off it is (d).
+  // Pointing at the ball as it is seen counts, so does where it will arrive, and anything
+  // between the two. In the last moments only where it arrives counts, so that a racket
+  // which was near the ball in the distance is not dragged across the body at the end.
+  nearBall(goal, wait, swing) {
+    const pd = this.paddle, p = this.player, b = this.ball, best = { d: 9, x: pd.x, y: pd.y };
+    if (this.phase !== 'rally' || this.rally.last !== 'ai') return best;
+    let ax = pd.x, ay = pd.y, bx = pd.x, by = pd.y;
+    if (swing) {                                            // the stretch the swipe covers, and just ahead
+      const hx = pd.x - swing.x0, hy = pd.y - swing.y0, h = Math.min(1, 0.5 / (Math.hypot(hx, hy) + 1e-6)), on = this.swing.active ? 0.2 : 0;
+      ax -= hx * h; ay -= hy * h; bx += swing.dir.x * on; by += swing.dir.y * on;
+    }
+    const lx = bx - ax, ly = by - ay, l = lx * lx + ly * ly, D = PLANE + EYE.back, near = D / Math.max(p.z + EYE.back - b.p.z, D);
+    const sx = (b.p.x - p.x) * near, sy = EYE.y + (b.p.y - EYE.y) * near, n = goal ? 8 : 0, from = 0.7 * smooth(0.4, 0.15, wait);
+    for (let i = 0; i <= n; i++) {
+      const u = n && from + (1 - from) * i / n, x = n ? lerp(sx, goal.x - p.x, u) : sx, y = n ? lerp(sy, goal.y, u) : sy;
+      const t = l > 1e-6 ? clamp(((x - ax) * lx + (y - ay) * ly) / l, 0, 1) : 0, d = Math.hypot(ax + lx * t - x, ay + ly * t - y);
+      if (d < best.d) { best.d = d; best.x = x; best.y = y; }
+    }
+    return best;
   }
 
   // Follow the ball ahead of time: where it lands (for the marker on the court)

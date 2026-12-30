@@ -4,7 +4,7 @@ import { mulberry } from '../js/vec.js';
 import { Game } from '../js/game.js';
 import { EYE, fovFor } from '../js/paddle.js';
 import { Look } from '../js/look.js';
-import { Novice } from './bot.js';
+import { Follower } from './bot.js';
 
 const ASPECT = 4 / 3, TH = Math.tan(fovFor(ASPECT) / 2);
 // Screen position (-1..1) of a point for a head turned by (yaw, pitch).
@@ -19,7 +19,7 @@ function watch(mode, strength, fps = 60, seeds = [1, 2]) {
   const m = { n: 0, ball: 0, hits: 0, paddle: 0, top: 0, jerk: 0, yaw: 0, down: 0, shots: '' };
   for (const seed of seeds) {
     const rng = mulberry(seed), look = new Look(); let hit = false;
-    const g = new Game((t, d) => { if (t === 'hit' && d.who === 'player') { hit = true; m.shots += d.out.x.toFixed(6); } }, rng), bot = new Novice(rng);
+    const g = new Game((t, d) => { if (t === 'hit' && d.who === 'player') { hit = true; m.shots += d.out.x.toFixed(6); } }, rng), bot = new Follower(rng);
     g.startMatch('player'); let py = look.yaw, pp = look.pitch, pw = 0;
     for (let f = 0; f < fps * 60; f++) {
       for (let i = 0; i < 240 / fps; i++) g.step(bot.update(1 / 240, g));

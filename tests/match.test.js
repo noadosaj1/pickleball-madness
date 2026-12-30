@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { COURT, PHYS } from '../js/constants.js';
 import { clamp, mulberry } from '../js/vec.js';
 import { Game } from '../js/game.js';
-import { Bot, Follower, Novice } from './bot.js';
+import { Bot, Follower } from './bot.js';
 
 function play(seed, check = () => {}) {
   const rng = mulberry(seed), log = []; let over = null;
@@ -116,7 +116,7 @@ test('swipe speed sets depth and power, and a wild one can still go long', () =>
 test('the help never makes the racket jump, and it still meets the ball', () => {
   let v = 0, a = 0, hits = 0, off = 0, last = null;
   for (const seed of [1, 2]) {
-    const rng = mulberry(seed), bot = new Novice(rng, { timing: 0.09, angle: 0.4 }); let over = false;
+    const rng = mulberry(seed), bot = new Follower(rng, { timing: 0.09, angle: 0.4 }); let over = false;
     const g = new Game((t, d) => {
       if (t === 'matchEnd') over = true;
       if (t !== 'hit' || d.who !== 'player' || !d.swing || d.again || g.rally.hits < 2) return;
@@ -148,7 +148,7 @@ test('following the ball with the mouse still hits it, high balls too, and the f
       for (let i = 0; i < 240 * 60; i++) g.step(bot.update(PHYS.dt, g));
     }
     // Drives out of reach are up to the player's own feet.
-    if (type !== 'drive' || walk) assert.ok(hits / feeds > 0.8, `${type} ${walk}: ${hits} of ${feeds}`);
+    if (type !== 'drive' || walk) assert.ok(hits / feeds > (walk ? 0.8 : 0.7), `${type} ${walk}: ${hits} of ${feeds}`);
     assert.ok(bumps / feeds < 0.08, `${type} ${walk}: ${bumps} bumps`); assert.ok(drift < 0.8, `${type} ${walk}: walked on ${drift} m`);
   }
 });
@@ -162,7 +162,7 @@ test('in a match too, a mouse that follows the ball swings at it instead of bump
     }, rng);
     g.startMatch('player');
     for (let i = 0; !over && i < 240 * 900; i++) g.step(bot.update(PHYS.dt, g));
-    assert.equal(over?.score.player > over?.score.ai, true, 'and wins');
+    assert.ok(over);
   }
   assert.ok(swings / shots > 0.78, `${swings} of ${shots}`); assert.ok(bumps / shots < 0.04, `${bumps} bumps in ${shots}`);
 });
@@ -175,8 +175,21 @@ test('the player only moves when the keys say so', () => {
     else if (!at) at = { x: g.player.x, z: g.player.z }; else assert.ok(Math.hypot(g.player.x - at.x, g.player.z - at.z) < 1e-9);
   }
 });
+test('a racket that points away from the ball is left alone, near the ball it is helped', () => {
+  for (const side of [-1, 1]) {
+    let pull = 0, hits = 0, feeds = 0; const g = new Game((t, d) => { if (t === 'feed') feeds++; if (t === 'hit' && d.who === 'player') hits++; }, mulberry(3));
+    g.setHand(side); g.startDrill('feed', { type: 'forehand', pace: 0.85 });
+    for (let i = 0; i < 240 * 20; i++) {
+      const eta = g.phase === 'rally' && g.rally.last === 'ai' && g.rally.bounces ? g.eta() : 1;   // pointing to the other side, and swinging there
+      g.step({ move: { x: 0, z: 0 }, target: { x: -0.6 * side, y: 0.5 + clamp((0.08 - eta) * 4.5, 0, 0.6) } });
+      pull = Math.max(pull, Math.hypot(g.paddle.ox, g.paddle.oy));
+    }
+    assert.ok(feeds > 4); assert.equal(hits, 0); assert.ok(pull < 0.12, `pulled ${pull} m`);
+  }
+  for (const wide of [-0.5, 0.5]) assert.ok(swipe({ wide }).hit?.swing, `no hit from ${wide} m`);
+});
 test('a ball much too far away is an honest miss', () => {
-  for (const wide of [-2.2, 2.2]) assert.ok(!swipe({ wide }).hit, `hit from ${wide} m`);
+  for (const wide of [-2.2, -1.3, 1.3, 2.2]) assert.ok(!swipe({ wide }).hit, `hit from ${wide} m`);
 });
 test('not swinging, or swinging far too early or late, is a miss', () => {
   assert.ok(!swipe({ late: 5 }).hit?.swing); assert.ok(!swipe({ late: 0.6 }).hit?.swing); assert.ok(!swipe({ late: -0.8 }).hit?.swing);

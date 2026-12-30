@@ -1,6 +1,9 @@
 // What players read in the "What's new" popup. For each update that players can notice,
 // add one entry at the top with the next id. The popup shows once per new id.
 export const NEWS = [
+  { id: 3, date: '30 December 2026', items: [
+    ['Point at the ball', 'Your racket only gets help when you point it near the ball. Point somewhere else and it stays there.'],
+  ] },
   { id: 2, date: '30 December 2026', items: [
     ['You do the walking', 'Your player only moves when you press W, A, S or D. No more steps on its own.'],
     ['Your view follows the paddle', 'It no longer looks up after the ball. You can still choose the ball, or both, in Settings.'],
