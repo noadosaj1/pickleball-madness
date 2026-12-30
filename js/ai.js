@@ -8,7 +8,8 @@ import { inCourt } from './rules.js';
 
 // speed: metres per second on foot. react: seconds before it moves. error: size of its
 // misjudgements. miss, spray: chance of a clean miss and of a wild shot. aim: where it
-// likes to hit, seen from where the player stands.
+// likes to hit, seen from where the player stands. Optional: pace of its drives, lift over the
+// net, how often it plays a dink at the net, a drop from anywhere or a lob, how soon it rushes the net.
 export const LEVELS = {
   easy: { speed: 2.5, react: 0.28, error: 1.2, miss: 0.08, spray: 0.34, wild: 2.8, aim: 'near' },
   medium: { speed: 3.3, react: 0.2, error: 1, miss: 0.03, spray: 0.16, wild: 2.5, aim: 'anywhere' },
@@ -68,7 +69,7 @@ export class AI {
       const bx = Math.abs(fore - this.x) < Math.abs(back - this.x) + 0.35 ? fore : back;
       const t = i * PHYS.dt;
       const slack = t - Math.max(0, Math.hypot(bx - this.x, bz - this.z) - 0.25) / (this.level.speed * 0.92) - 0.22;
-      const value = Math.min(0, slack) * 12 - Math.abs(b.p.y - 0.85) - (volley ? 0.35 : 0) - Math.abs(bz - this.z) * 0.12;
+      const value = Math.min(0, slack) * 12 - Math.abs(b.p.y - 0.85) - (volley ? (this.level.rush ? -0.3 : 0.35) : 0) - Math.abs(bz - this.z) * 0.12;
       if (!best || value > best.value) {
         best = { value, slack, at: this.time + t, x: bx, z: bz, ball: { p: copy(b.p), v: copy(b.v), w: copy(b.w) }, volley };
       }
@@ -77,14 +78,15 @@ export class AI {
   }
 
   chooseShot(plan, foe) {
-    const r = this.rng, p = plan.ball.p, g = () => gauss(r);
+    const r = this.rng, p = plan.ball.p, { dink = 0.4, drop = 0, lob = 0, pace = 7.8, lift = 1 } = this.level;
     let tx, tz, margin, Tmin;
-    if (p.z > -3.4 && r() < 0.4) {                            // soft shot at the net
+    if ((p.z > -3.4 && r() < dink) || (drop && r() < drop)) {                            // soft shot at the net
       tx = clamp(p.x * 0.5 + (r() - 0.5) * 2, -2.2, 2.2); tz = 1.2 + r() * 0.7; margin = 0.2 + r() * 0.2; Tmin = 0.65;
     } else {
       tx = (r() - 0.5) * 2.8 + foe.x * 0.25; tz = 3.7 + r() * 1.7;
       if (this.level.aim === 'near') tx = clamp(foe.x + (r() - 0.5) * 1.8, -2.4, 2.4);
-      else if (this.level.aim === 'away' && r() < 0.7) tx = (foe.x > 0 ? -1 : 1) * (0.9 + r() * 1.3); margin = 0.55 + r() * 0.6; Tmin = (tz - p.z) / 7.8;
+      else if (this.level.aim === 'away' && r() < 0.7) tx = (foe.x > 0 ? -1 : 1) * (0.9 + r() * 1.3); margin = (0.55 + r() * 0.6) * lift; Tmin = (tz - p.z) / pace;
+      if (lob && r() < lob) { margin = 2 + r(); tz = 4.6 + r() * 1.2; }
     }
     const { v } = solveShotOver(p, tx, tz, margin, Tmin);
     return this.disturb(v, 0.045 * this.wild, 0.045 * this.wild, 0.03 * this.wild);
@@ -146,7 +148,7 @@ export class AI {
         } else if (p && p.leave) this.goal = { x: this.x, z: this.z };
       }
     } else if (live && rally.last === 'ai') {
-      if (rally.hits >= 3 && !this.approach && this.z > -5.6 && this.rng() < 0.6 * dt) this.approach = true;
+      if (rally.hits >= 3 && !this.approach && this.z > (this.level.rush ? -7.5 : -5.6) && this.rng() < (this.level.rush || 0.6) * dt) this.approach = true;
       this.goal = { x: ball.p.x * 0.2, z: this.approach ? -2.75 : -6.6 };
     } else if (rally && rally.result) this.goal = { x: this.x, z: this.z };
 

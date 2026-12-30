@@ -10,6 +10,7 @@ import { Sound } from './audio.js';
 import { Look } from './look.js';
 import { Recorder, Replay, shotCam } from './replay.js';
 import { LENGTHS } from './rules.js';
+import { RIVALS } from './ladder.js';
 import { UI } from './ui.js';
 import { Tutorial } from './tutorial.js';
 import { STICK, Thumbs, rest } from './touch.js';
@@ -39,14 +40,18 @@ let tutorial = null, practiceOpts = null, settingsFrom = 'menu', lastSpeed = 0, 
 const playing = () => kind && !ui.shown;
 const tape = new Recorder();
 let replay = null, taped = 0;        // set while a winning shot is shown again
+let foe = null;                      // the ladder rival of this match, or null in a normal one
 const view = { aspect: 1, sens: settings.sens };
 const thumbs = new Thumbs(); thumbs.hand = settings.hand;
 let touch = null;                    // true while playing with fingers, false with mouse and keys
 
 function go(cmd) {
   sound.unlock();
-  if (cmd === 'match') begin('match');
-  else if (cmd === 'rival') { ui.level(settings.level); ui.panel('rival'); }
+  if (cmd === 'match') { if (foe === null) begin('match'); else meet(foe); }
+  else if (cmd === 'ladder') openLadder();
+  else if (/^boss\d$/.test(cmd)) { if (+cmd[4] <= settings.ladder) meet(+cmd[4]); }
+  else if (cmd === 'vsSkip') ui.vsEnd();
+  else if (cmd === 'rival') { foe = null; ui.level(settings.level); ui.panel('rival'); }
   else if (Object.hasOwn(LEVELS, cmd)) { settings.level = cmd; save(); begin('match'); }
   else if (cmd === 'tutorial') begin('tutorial');
   else if (cmd === 'practice') ui.panel('practice');
@@ -62,15 +67,40 @@ function go(cmd) {
   else if (cmd === 'newsClose') { ui.news(null); markSeen(); }
   else if (cmd === 'menu') toMenu();
 }
+// ---------- Boss ladder ----------
+const YOU = '#1f66c9', pic = name => `./img/${name}.webp`;
+function openLadder() {
+  toMenu(); new Image().src = pic(settings.hand < 0 ? 'you-left' : 'you');      // ready before the VS screen needs it
+  ui.ladder(RIVALS, settings.ladder, RIVALS.map(r => pic(r.id))); ui.panel('ladder');
+}
+function meet(i) {
+  const r = RIVALS[i]; foe = i; begin('match'); ui.panel('vs'); sound.whoosh();
+  ui.vs({ you: { name: 'You', tag: 'Challenger', line: settings.ladder ? `${settings.ladder} of ${RIVALS.length} beaten` : 'First climb', pic: pic(settings.hand < 0 ? 'you-left' : 'you'), color: YOU },
+    foe: { name: r.name, tag: `Rival ${i + 1} of ${RIVALS.length}`, line: r.title, pic: pic(r.id), color: r.color }, match: r.sets > 1 ? `Best of ${r.sets} sets` : 'One set to 11' },
+  () => sound.slam(), () => { ui.panel(null); letGo(); mouse.jump = true; if (document.hidden) pause(); });
+}
+function ending(win) {
+  if (foe === null) return { title: win ? `You beat the ${settings.level} rival` : `The ${settings.level} rival wins`, go: 'match', label: 'Play again' };
+  const r = RIVALS[foe], next = RIVALS[foe + 1];
+  if (!win) return { title: `${r.name} wins`, note: 'Have another go. Your place on the ladder is safe.', go: 'match', label: 'Try again', ladder: true };
+  const fresh = foe >= settings.ladder; settings.ladder = Math.max(settings.ladder, foe + 1); save();
+  if (!next) return { title: 'You are the champion', note: `You beat ${r.name} and finished the ladder.`, go: 'match', label: 'Play again', ladder: true };
+  return { title: `You beat ${r.name}`, note: fresh ? `${next.name}, ${next.title.toLowerCase()}, is waiting for you.` : '', go: `boss${foe + 1}`, label: `Play ${next.name}`, ladder: true };
+}
 function toMenu() {
+  foe = null; ui.vsStop(); rival.dress();
   closeReplay(); kind = null; tutorial = null; game.stop(); game.ai.x = 0.4; game.ai.z = -4.4; game.ai.place(0.4, -4.4);
   rival.visible = true; machine.visible = false; me.visible = false; ui.mode(null); ui.panel('menu');
 }
 function begin(k) {
-  closeReplay(); kind = k; tutorial = null; lastSpeed = 0; resumeIn = 0; letGo(); mouse.jump = true;
+  if (k !== 'match') foe = null;
+  closeReplay(); ui.vsStop(); kind = k; tutorial = null; lastSpeed = 0; resumeIn = 0; letGo(); mouse.jump = true;
   ui.mode(k); ui.panel(null); ballView.clear(); look.reset();
   rival.visible = k === 'match'; me.visible = true;
-  if (k === 'match') { game.ai.level = LEVELS[settings.level]; game.startMatch('player', LENGTHS[settings.length]); ui.score(game.match); }
+  if (k === 'match') { 
+    const r = foe === null ? null : RIVALS[foe];
+    rival.dress(r ? r.look : {}); ui.foe(r ? r.name : 'Rival');
+    game.ai.level = r ? r.ai : LEVELS[settings.level]; game.startMatch('player', r ? r.sets : LENGTHS[settings.length]); ui.score(game.match); }
   else if (k === 'practice') {
     if (practiceOpts.type === 'serve') game.startDrill('serve', { sx: 1, alternate: true }); else game.startDrill('feed', practiceOpts);
     ui.drill(game.stats, 0);
@@ -103,9 +133,10 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.key === 'Escape') {
     e.preventDefault(); if (e.repeat) return;
     if (ui.newsOpen) go('newsClose');
-    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice' || ui.shown === 'rival') go('back');
+    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice' || ui.shown === 'rival' || ui.shown === 'ladder') go('back'); else if (ui.shown === 'vs') ui.vsEnd();
     return;
   }
+  if (ui.shown === 'vs' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); if (!e.repeat) ui.vsEnd(); return; }
   if (!playing() || e.metaKey || e.ctrlKey || e.altKey) return;
   if (replay && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); if (!e.repeat) go('skip'); return; }
   const k = keyOf(e);
@@ -149,7 +180,7 @@ ui.bindSettings(settings, what => {
 });
 
 // ---------- Game events ----------
-const NAME = { player: 'You', ai: 'Rival' };
+const called = s => s === 'player' ? 'you' : foe === null ? 'rival' : RIVALS[foe].name;
 function onEvent(type, d) {
   if (kind === 'match') tape.event(type, d);
   effects(type, d);
@@ -162,7 +193,7 @@ function onEvent(type, d) {
   else if (type === 'serve') onServe(d.who);
   else if (type === 'result') onResult(d);
   else if (type === 'matchEnd') {
-    const win = d.winner === 'player'; ui.over(win, d, settings.level); ui.mode('match'); ui.panel('over'); kind = null; sound.fanfare(win);
+    const win = d.winner === 'player'; ui.over(win, d, ending(win)); ui.mode('match'); ui.panel('over'); kind = null; sound.fanfare(win);
   }
 }
 // What a hit or a bounce sounds and looks like, in play and in a replay.
@@ -177,9 +208,9 @@ function onServe(who) {
   ballView.clear();
   const m = game.match;
   if (m) {
-    const mp = m.matchPoint, sp = m.setPoint, s = m.score, fresh = m.best > 1 && !s.player && !s.ai;
-    ui.call(`${s[m.server]} – ${s[m.server === 'player' ? 'ai' : 'player']}`, mp ? `Match point, ${NAME[mp].toLowerCase()}` : sp ? `Set point, ${NAME[sp].toLowerCase()}`
-      : (fresh ? `Set ${m.past.length + 1}. ` : '') + (who === 'player' ? 'Your serve' : 'Rival serves'), '', 1.3);
+    const theirs = foe === null ? 'Rival' : called('ai'), mp = m.matchPoint, sp = m.setPoint, s = m.score, fresh = m.best > 1 && !s.player && !s.ai;
+    ui.call(`${s[m.server]} – ${s[m.server === 'player' ? 'ai' : 'player']}`, mp ? `Match point, ${called(mp)}` : sp ? `Set point, ${called(sp)}`
+      : (fresh ? `Set ${m.past.length + 1}. ` : '') + (who === 'player' ? 'Your serve' : `${theirs} serves`), '', 1.3);
   }
   if (who === 'player' && kind !== 'tutorial') ui.hint('Swipe up through the ball. Tilt the swipe left or right to aim');
   else ui.hint('');
@@ -187,10 +218,10 @@ function onServe(who) {
 function onResult(d) {
   const mine = d.winner === 'player';
   if (kind === 'match') {
-    ui.score(game.match);
-    const what = { point: `Point, ${NAME[d.winner].toLowerCase()}`, set: `Set, ${NAME[d.winner].toLowerCase()}. ${d.score.player} – ${d.score.ai}`, match: `Game and match, ${NAME[d.winner].toLowerCase()}`, sideout: mine ? 'Side out, your serve' : 'Side out, rival serves' }[d.outcome];
+    ui.score(game.match); const n = called(d.winner);
+    const what = { point: `Point, ${n}`, set: `Set, ${n}. ${d.score.player} – ${d.score.ai}`, match: `Game and match, ${n}`, sideout: mine ? 'Side out, your serve' : `Side out, ${n} serves` }[d.outcome];
     const winner = d.code === 'double-bounce';
-    ui.call(winner ? (mine ? 'Winner!' : 'Bounced twice') : d.msg, winner ? what : `${mine ? "Rival's fault" : 'Your fault'}. ${what}`, mine ? 'good' : 'bad', 2.2);
+    ui.call(winner ? (mine ? 'Winner!' : 'Bounced twice') : d.msg, winner ? what : `${mine ? `${foe === null ? 'Rival' : called('ai')}'s fault` : 'Your fault'}. ${what}`, mine ? 'good' : 'bad', 2.2);
   } else {
     if (kind === 'practice') ui.drill(game.stats, lastSpeed);
     ui.call(d.code === 'double-bounce' ? 'Missed' : d.msg, '', mine ? 'good' : 'bad', 1.1);
@@ -319,4 +350,4 @@ useTouch(matchMedia('(hover: none) and (pointer: coarse)').matches);
 toMenu();
 requestAnimationFrame(t => { last = t; frame(t); ui.booted(); ui.news(unseen(lastSeen())); });
 // Handy for automated browser tests.
-window.pickleball = { game, view, renderer, camera, look, thumbs, tape, get replay() { return replay; }, get mouse() { return mouse; }, get touch() { return touch; } };
+window.pickleball = { game, ui, view, renderer, camera, look, thumbs, tape, get replay() { return replay; }, begin, get foe() { return foe; }, get mouse() { return mouse; }, get touch() { return touch; } };

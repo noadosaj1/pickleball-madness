@@ -17,7 +17,7 @@
 <div id="hud" hidden>
   <div id="board">
     <div class="row" data-side="player"><i></i><span>You</span><em>0</em><b>0</b></div>
-    <div class="row" data-side="ai"><i></i><span>Rival</span><em>0</em><b>0</b></div>
+    <div class="row" data-side="ai"><i></i><span class="foe-name">Rival</span><em>0</em><b>0</b></div>
   </div>
   <div id="drill" hidden></div>
   <button id="pauseBtn" type="button" aria-label="Pause">
@@ -39,6 +39,7 @@
     <h1>Pickleball <br><mark>Madness</mark></h1>
     <nav>
       <button type="button" class="primary" data-go="rival">Play a match</button>
+      <button type="button" data-go="ladder">Boss ladder</button>
       <button type="button" data-go="practice">Ball machine</button>
       <button type="button" data-go="tutorial">Tutorial</button>
       <button type="button" data-go="settings">Settings</button>
@@ -61,6 +62,12 @@
       <button type="button" data-go="medium"><b>Medium</b><span>Moves well and mixes its shots</span></button>
       <button type="button" data-go="hard"><b>Hard</b><span>Quick, precise, and aims away from you</span></button>
     </nav>
+    <nav class="line"><button type="button" data-go="back">Back</button></nav>
+  </section>
+
+  <section id="ladder" class="panel" hidden>
+    <h2>Boss ladder</h2><p></p>
+    <div class="rungs"></div>
     <nav class="line"><button type="button" data-go="back">Back</button></nav>
   </section>
 
@@ -118,11 +125,20 @@
 
   <section id="over" class="panel" hidden>
     <h2></h2>
-    <div class="final"><span>You</span><b></b><b></b><span>Rival</span></div>
+    <p class="note" hidden></p>
+    <div class="final"><span>You</span><b></b><b></b><span class="foe-name">Rival</span></div>
     <p class="setline" hidden></p>
     <dl class="stats"></dl>
-    <nav><button type="button" class="primary" data-go="match">Play again</button><button type="button" data-go="menu">Main menu</button></nav>
+    <nav><button type="button" class="primary" data-go="match">Play again</button><button type="button" data-go="ladder">Ladder</button><button type="button" data-go="menu">Main menu</button></nav>
   </section>
+</div>
+
+<div id="vs" hidden>
+  <div class="half you"><i class="rays"></i><img alt=""><div class="bar"><small></small><strong></strong><span></span></div></div>
+  <div class="half foe"><i class="rays"></i><img alt=""><div class="bar"><small></small><strong></strong><span></span></div></div>
+  <i class="seam"></i><div class="sparks"></div>
+  <div class="mark" aria-hidden="true"><b>V</b><b>S</b></div>
+  <p class="match"></p>
 </div>
 
 <div id="news" role="dialog" aria-modal="true" aria-labelledby="newsTitle" hidden>
