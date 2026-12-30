@@ -17,6 +17,9 @@ import { STICK, Thumbs, rest } from './touch.js';
 import { save, settings, tidyName } from './settings.js';
 import { Duel } from './duel.js';
 import { Link, fullCode, tidyCode } from './online.js';
+import { DEFAULT, HATS, PATTERNS, RACKETS, SHIRTS, lockedBy, lookOf, prizes, sameOutfit, tidyOutfit } from './wardrobe.js';
+import { drawFace } from './paint.js';
+import { STANCES, poseOf, portraits } from './portraits.js';
 import { NEWS, lastSeen, markSeen, unseen } from './news.js';
 
 const canvas = document.getElementById('view');
@@ -52,6 +55,8 @@ let touch = null;                    // true while playing with fingers, false w
 function go(cmd) {
   sound.unlock();
   if (cmd === 'match') { if (duel) rematch(); else if (foe === null) begin('match'); else meet(foe); }
+  else if (cmd === 'locker') openLocker();
+  else if (cmd === 'lockerDone') { drawMe(); toMenu(); }
   else if (cmd === 'friend') openFriend();
   else if (cmd === 'friendHost') hostFriend();
   else if (cmd === 'friendJoin') joinFriend();
@@ -76,14 +81,14 @@ function go(cmd) {
   else if (cmd === 'menu') toMenu();
 }
 // ---------- Boss ladder ----------
-const YOU = '#1f66c9', pic = name => `./img/${name}.webp`;
+const YOU = '#1f66c9', THEM = '#c8452f', pic = name => `./img/${name}.webp`;
 function openLadder() {
-  toMenu(); new Image().src = pic(settings.hand < 0 ? 'you-left' : 'you');      // ready before the VS screen needs it
+  toMenu(); drawMe();                                        // ready before the VS screen needs it
   ui.ladder(RIVALS, settings.ladder, RIVALS.map(r => pic(r.id))); ui.panel('ladder');
 }
 function meet(i) {
   const r = RIVALS[i]; foe = i; begin('match'); ui.panel('vs'); sound.whoosh();
-  ui.vs({ you: { name: 'You', tag: 'Challenger', line: settings.ladder ? `${settings.ladder} of ${RIVALS.length} beaten` : 'First climb', pic: pic(settings.hand < 0 ? 'you-left' : 'you'), color: YOU },
+  ui.vs({ you: { name: 'You', tag: 'Challenger', line: settings.ladder ? `${settings.ladder} of ${RIVALS.length} beaten` : 'First climb', pic: drawMe(), color: YOU },
     foe: { name: r.name, tag: `Rival ${i + 1} of ${RIVALS.length}`, line: r.title, pic: pic(r.id), color: r.color }, match: r.sets > 1 ? `Best of ${r.sets} sets` : 'One set to 11' },
   () => sound.slam(), () => { ui.panel(null); letGo(); mouse.jump = true; if (document.hidden) pause(); });
 }
@@ -93,14 +98,58 @@ function ending(win) {
   const r = RIVALS[foe], next = RIVALS[foe + 1];
   if (!win) return { title: `${r.name} wins`, note: 'Have another go. Your place on the ladder is safe.', go: 'match', label: 'Try again', ladder: true };
   const fresh = foe >= settings.ladder; settings.ladder = Math.max(settings.ladder, foe + 1); save();
-  if (!next) return { title: 'You are the champion', note: `You beat ${r.name} and finished the ladder.`, go: 'match', label: 'Play again', ladder: true };
-  return { title: `You beat ${r.name}`, note: fresh ? `${next.name}, ${next.title.toLowerCase()}, is waiting for you.` : '', go: `boss${foe + 1}`, label: `Play ${next.name}`, ladder: true };
+  const won = fresh ? `You won ${prizes(foe)}. Put it on in Your player.` : '';
+  if (!next) return { title: 'You are the champion', note: won || `You beat ${r.name} and finished the ladder.`, go: 'match', label: 'Play again', ladder: true };
+  return { title: `You beat ${r.name}`, note: won, go: `boss${foe + 1}`, label: `Play ${next.name}`, ladder: true };
+}
+// ---------- Your player ----------
+const outfit = () => settings.outfit || DEFAULT;
+function wear() { const l = lookOf(outfit()); me.equip(l.paddle); body.fig.dress(l); }
+wear();
+// A picture for the VS screen. The usual look comes as a file, any other is drawn once and kept.
+const drawn = new Map(), PICS = 'pickleball-madness-pic';
+try { const [k, src] = JSON.parse(localStorage.getItem(PICS)); if (/^data:image\/(webp|png);/.test(src)) drawn.set(k, src); } catch { /* none kept yet */ }
+function drawOf(o, hand, color) {
+  if (color === YOU && sameOutfit(o, DEFAULT)) return pic(hand < 0 ? 'you-left' : 'you');
+  const k = JSON.stringify([1, o, hand, color]);
+  if (!drawn.has(k)) {
+    try { drawn.set(k, portraits([{ look: lookOf(o), stance: 'you', color, hand }])[0]); } catch { return pic('you'); }
+    if (color === YOU) try { localStorage.setItem(PICS, JSON.stringify([k, drawn.get(k)])); } catch { /* storage full or blocked */ }
+  }
+  return drawn.get(k);
+}
+const drawMe = () => drawOf(outfit(), settings.hand, YOU);
+let spin = 0, held = null, thumbsUp = null;
+function openLocker() {
+  toMenu(); rival.visible = false; body.visible = true; spin = -0.25;
+  if (!thumbsUp) {                                           // small pictures of the rackets
+    thumbsUp = {}; const c = document.createElement('canvas'); c.width = 112; c.height = 144;
+    for (const id in RACKETS) { drawFace(c.getContext('2d'), c.width, c.height, ...RACKETS[id].slice(1)); thumbsUp[id] = c.toDataURL(); }
+  }
+  const css = n => '#' + n.toString(16).padStart(6, '0'), all = (o, f) => Object.keys(o).map(id => ({ id, name: Array.isArray(o[id]) ? o[id][0] : o[id], lock: lockedBy(id, settings.ladder), ...f(id) }));
+  ui.locker({ shirt: all(SHIRTS, id => ({ css: css(SHIRTS[id][1]) })), pattern: all(PATTERNS, () => ({})), racket: all(RACKETS, id => ({ src: thumbsUp[id] })), hat: all(HATS, () => ({})) },
+    { ...outfit() }, o => { settings.outfit = tidyOutfit(o, settings.ladder); save(); wear(); sound.unlock(); sound.paddle(7, 0, 0, 0, false); });
+  ui.panel('locker'); zoom();
+}
+// The player stands on the court and turns slowly. Dragging turns them by hand.
+function showPlayer(dt) {
+  if (!held && !reduced) spin += dt * 0.45;
+  const s = STANCES.shoulder, z = 3.4, tall = view.aspect < 1, d = tall ? 6.6 : 4.1;
+  body.show(0, z, spin, settings.hand, poseOf(s, settings.hand), s.off, dt);
+  camera.position.set(0, 1.25, z + d); camera.lookAt(0, 0.98, z);
+  camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.24, tall ? innerHeight * 0.24 : 0, innerWidth, innerHeight); camera.updateMatrixWorld();
+}
+{
+  const shade = document.getElementById('shade');
+  shade.addEventListener('pointerdown', e => { if (ui.shown === 'locker' && !e.target.closest('#locker')) held = { id: e.pointerId, x: e.clientX }; });
+  addEventListener('pointermove', e => { if (held && e.pointerId === held.id) { spin += (e.clientX - held.x) * 0.011; held.x = e.clientX; } });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { held = null; });
 }
 // ---------- Playing a friend ----------
 const NET = 1;                                               // both sides need the same version of the game
 function openFriend(text = '') {
   toMenu(); ui.lengths(settings.length); ui.friend('setup', text); ui.panel('friend');
-  document.getElementById('myName').value = settings.name; new Image().src = pic('friend');
+  document.getElementById('myName').value = settings.name; new Image().src = pic('friend'); drawMe();
 }
 function hangUp() { if (link) link.close(); link = duel = friend = null; iPaused = theyPaused = false; again = null; pal.visible = false; ui.duel(false); }
 function myName() { settings.name = tidyName(document.getElementById('myName').value); save(); return settings.name || 'Player'; }
@@ -124,7 +173,7 @@ function onLink(type, d) {
   else if (type === 'trying') ui.friend('joining', `Nobody is waiting with the code ${link.code} yet. Check the letters, or ask your friend to open their game. Still trying…`);
   else if (type === 'failed') {
     openFriend(d === 'blocked' ? 'Could not connect. One of your networks may be blocking direct connections. Try another Wi-Fi or mobile data.' : 'Could not reach the connection service. Check your internet and try again.');
-  } else if (type === 'open') link.send({ t: 'hello', v: NET, name: settings.name || 'Player', hand: settings.hand, sets: LENGTHS[settings.length] });
+  } else if (type === 'open') link.send({ t: 'hello', v: NET, name: settings.name || 'Player', hand: settings.hand, sets: LENGTHS[settings.length], look: settings.outfit });
   else if (type === 'lost') friendLeft();
   else if (type === 'message') onFriend(d);
 }
@@ -139,7 +188,8 @@ function onFriend(m) {
   if (m.t === 'hello') {
     if (friend) return;
     if (m.v !== NET) { openFriend('You and your friend have different versions of the game. Reload the page on both devices.'); return; }
-    friend = { name: tidyName(m.name) || 'Player', hand: m.hand === -1 ? -1 : 1 };
+    friend = { name: tidyName(m.name) || 'Player', hand: m.hand === -1 ? -1 : 1, outfit: m.look ? tidyOutfit(m.look) : null };
+    pal.fig.dress(friend.outfit ? lookOf(friend.outfit) : FRIEND_LOOK); friend.pic = friend.outfit ? drawOf(friend.outfit, friend.hand, THEM) : pic('friend');
     const sets = link.isHost ? LENGTHS[settings.length] : Object.values(LENGTHS).includes(m.sets) ? m.sets : 1, l = link;
     duel = new Duel(game, x => l.send(x), { host: !!link.isHost, sets }); meetFriend();
   } else if (!duel) return;
@@ -151,8 +201,8 @@ function onFriend(m) {
 function meetFriend() {
   again = null; foe = null; iPaused = theyPaused = link.quiet = false; ui.duel(true);
   begin('match'); ui.panel('vs'); sound.whoosh();
-  ui.vs({ you: { name: settings.name || 'You', tag: 'You', line: duel.host ? 'Serves first' : 'Receives first', pic: pic(settings.hand < 0 ? 'you-left' : 'you'), color: YOU },
-    foe: { name: friend.name, tag: 'Your friend', line: duel.host ? 'Receives first' : 'Serves first', pic: pic('friend'), color: '#c8452f' }, match: duel.sets > 1 ? `Best of ${duel.sets} sets` : 'One set to 11' },
+  ui.vs({ you: { name: settings.name || 'You', tag: 'You', line: duel.host ? 'Serves first' : 'Receives first', pic: drawMe(), color: YOU },
+    foe: { name: friend.name, tag: 'Your friend', line: duel.host ? 'Receives first' : 'Serves first', pic: friend.pic, color: THEM }, match: duel.sets > 1 ? `Best of ${duel.sets} sets` : 'One set to 11' },
   () => sound.slam(), () => {
     if (!duel) return;
     ui.panel(null); letGo(); mouse.jump = true; duel.ready(); if (duel.waiting) ui.call(`Waiting for ${friend.name}`, '', '', 6);
@@ -161,9 +211,9 @@ function meetFriend() {
 }
 function rematch() { if (!again) again = {}; again.me = true; link.send({ t: 'again' }); if (again.they) meetFriend(); else ui.rematch(`Waiting for ${friend.name}`, '', true); }
 function toMenu() {
-  hangUp(); foe = null; ui.vsStop(); rival.dress();
+  const was = ui.shown; hangUp(); foe = null; ui.vsStop(); rival.dress(); body.visible = false;
   closeReplay(); kind = null; tutorial = null; game.stop(); game.ai.x = 0.4; game.ai.z = -4.4; game.ai.place(0.4, -4.4);
-  rival.visible = true; machine.visible = false; me.visible = false; ui.mode(null); ui.panel('menu');
+  rival.visible = true; machine.visible = false; me.visible = false; ui.mode(null); ui.panel('menu'); if (was === 'locker') zoom();
 }
 function begin(k) {
   if (k !== 'match') foe = null;
@@ -215,7 +265,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.key === 'Escape') {
     e.preventDefault(); if (e.repeat) return;
     if (ui.newsOpen) go('newsClose');
-    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice' || ui.shown === 'rival' || ui.shown === 'ladder') go('back'); else if (ui.shown === 'friend') go(document.getElementById('friendBack').dataset.go); else if (ui.shown === 'vs') ui.vsEnd();
+    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice' || ui.shown === 'rival' || ui.shown === 'ladder') go('back'); else if (ui.shown === 'locker') go('lockerDone'); else if (ui.shown === 'friend') go(document.getElementById('friendBack').dataset.go); else if (ui.shown === 'vs') ui.vsEnd();
     return;
   }
   if (ui.shown === 'vs' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); if (!e.repeat) ui.vsEnd(); return; }
@@ -327,7 +377,9 @@ function resize() {
 }
 // A replay is filmed from further away, so it zooms in and shows a slightly larger ball.
 function zoom() {
-  camera.fov = fovFor(view.aspect) * 180 / Math.PI * (replay ? 0.72 : 1); camera.updateProjectionMatrix();
+  camera.fov = fovFor(view.aspect) * 180 / Math.PI * (replay ? 0.72 : 1);
+  if (ui.shown === 'locker') camera.fov = 30; else if (camera.view) camera.clearViewOffset();
+  camera.updateProjectionMatrix();
   ballView.mesh.scale.setScalar(replay ? 1.6 : 1);
 }
 addEventListener('resize', resize);
@@ -407,7 +459,8 @@ function frame(now) {
       if (Math.hypot((tmp.x - tmp2.x) * view.aspect, tmp.y - tmp2.y) < 0.24) fade = 0.42;
     }
     me.update(game.paddle.pose, p, settings.hand, fade, dt);
-  } else {
+  } else if (ui.shown === 'locker') showPlayer(dt);
+  else {
     const a = reduced ? 0.5 : 0.5 + Math.sin(clock * 0.07) * 0.45;
     camera.position.set(Math.sin(a) * 8.2, 2.5, Math.cos(a) * 9.6); camera.lookAt(-1.1, 0.75, -0.6); camera.updateMatrixWorld();
   }

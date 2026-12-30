@@ -1,6 +1,10 @@
 // What players read in the "What's new" popup. For each update that players can notice,
 // add one entry at the top with the next id. The popup shows once per new id.
 export const NEWS = [
+  { id: 11, date: '30 December 2026', items: [
+    ['Your player', 'Choose your shirt, racket and hat. Friends see your look across the net.'],
+    ['Win rackets', 'Every boss you beat gives you their racket. Beat Ace for the gold one and the crown.'],
+  ] },
   { id: 10, date: '30 December 2026', items: [
     ['Play a friend', 'Start a game, send your friend the code or the link, and play a match against each other.'],
   ] },

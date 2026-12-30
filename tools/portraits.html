@@ -2,4 +2,15 @@
 <meta charset="utf-8">
 <title>Portraits</title>
 <body style="background:#345">
-<script type="module" src="./portraits.js"></script>
+<script type="module">
+import { portraits } from '../js/portraits.js';
+import { FRIEND_LOOK, YOUR_LOOK } from '../js/actors.js';
+import { RIVALS } from '../js/ladder.js';
+const you = { look: YOUR_LOOK, stance: 'you', color: '#1f66c9' };
+const all = [...RIVALS.map(r => ({ file: r.id, ...r })), { file: 'you', ...you }, { file: 'you-left', ...you, hand: -1 },
+  { file: 'friend', look: FRIEND_LOOK, stance: 'you', color: '#c8452f' }];
+portraits(all).forEach((src, i) => {
+  const a = document.createElement('a'), m = new Image(); m.src = src; m.width = 240; a.href = src; a.download = all[i].file + '.webp'; a.append(m); document.body.append(a);
+});
+document.body.dataset.done = 1;
+</script>
