@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { COURT, PHYS } from '../js/constants.js';
 import { clamp, mulberry } from '../js/vec.js';
 import { Game } from '../js/game.js';
+import { LEVELS } from '../js/ai.js';
 import { Bot, Follower } from './bot.js';
 
 function play(seed, check = () => {}) {
@@ -204,4 +205,19 @@ test('a serve goes into the right court for any reasonable upward swipe', () => 
     }
     assert.equal(code, 'in', `sx ${sx} angle ${ang} speed ${speed} wide ${wide}`);
   }
+});
+
+test('the three rivals are clearly easier and harder than each other', () => {
+  const share = level => {
+    let mine = 0, all = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const rng = mulberry(seed), bot = new Follower(rng, { timing: 0.08, angle: 0.4 }); let over = null;
+      const g = new Game((t, d) => { if (t === 'matchEnd') over = d; }, rng); g.ai.level = LEVELS[level]; g.startMatch('player');
+      for (let i = 0; !over && i < 240 * 900; i++) { g.step(bot.update(PHYS.dt, g)); assert.ok(Math.hypot(g.ai.vx, g.ai.vz) < 4.3, 'human speed'); }
+      mine += g.match.score.player; all += g.match.score.player + g.match.score.ai;
+    }
+    return mine / all;
+  };
+  const e = share('easy'), m = share('medium'), h = share('hard');
+  assert.ok(e > m + 0.15 && m > h + 0.08, `easy ${e}, medium ${m}, hard ${h}`); assert.ok(e > 0.7);
 });

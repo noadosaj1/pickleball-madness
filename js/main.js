@@ -2,6 +2,7 @@ import * as THREE from '../lib/three.module.js';
 import { COURT, PHYS } from './constants.js';
 import { clamp } from './vec.js';
 import { Game } from './game.js';
+import { LEVELS } from './ai.js';
 import { EYE, fovFor, mouseToPlane, planeToMouse } from './paddle.js';
 import { buildWorld } from './world.js';
 import { BallView, Opponent, PlayerView, buildMachine } from './actors.js';
@@ -41,6 +42,8 @@ let touch = null;                    // true while playing with fingers, false w
 function go(cmd) {
   sound.unlock();
   if (cmd === 'match') begin('match');
+  else if (cmd === 'rival') { ui.level(settings.level); ui.panel('rival'); }
+  else if (Object.hasOwn(LEVELS, cmd)) { settings.level = cmd; save(); begin('match'); }
   else if (cmd === 'tutorial') begin('tutorial');
   else if (cmd === 'practice') ui.panel('practice');
   else if (cmd === 'startPractice') { practiceOpts = ui.practiceOptions(); begin('practice'); }
@@ -62,7 +65,7 @@ function begin(k) {
   kind = k; tutorial = null; lastSpeed = 0; resumeIn = 0; letGo(); mouse.jump = true;
   ui.mode(k); ui.panel(null); ballView.clear(); look.reset();
   rival.visible = k === 'match'; me.visible = true;
-  if (k === 'match') { game.startMatch('player'); ui.score(game.match); }
+  if (k === 'match') { game.ai.level = LEVELS[settings.level]; game.startMatch('player'); ui.score(game.match); }
   else if (k === 'practice') {
     if (practiceOpts.type === 'serve') game.startDrill('serve', { sx: 1, alternate: true }); else game.startDrill('feed', practiceOpts);
     ui.drill(game.stats, 0);
@@ -84,7 +87,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.key === 'Escape') {
     e.preventDefault(); if (e.repeat) return;
     if (ui.newsOpen) go('newsClose');
-    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice') go('back');
+    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice' || ui.shown === 'rival') go('back');
     return;
   }
   if (!playing() || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -145,7 +148,7 @@ function onEvent(type, d) {
   else if (type === 'serve') onServe(d.who);
   else if (type === 'result') onResult(d);
   else if (type === 'matchEnd') {
-    const win = d.winner === 'player'; ui.over(win, d.score, d.stats); ui.mode('match'); ui.panel('over'); kind = null; sound.fanfare(win);
+    const win = d.winner === 'player'; ui.over(win, d.score, d.stats, settings.level); ui.mode('match'); ui.panel('over'); kind = null; sound.fanfare(win);
   }
 }
 function onServe(who) {

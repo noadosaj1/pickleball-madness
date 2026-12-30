@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const PANELS = ['menu', 'practice', 'settings', 'paused', 'over'];
+const PANELS = ['menu', 'rival', 'practice', 'settings', 'paused', 'over'];
 
 export class UI {
   constructor(on) {
@@ -18,7 +18,7 @@ export class UI {
     this.shown = id; $('#shade').hidden = !id;
     for (const p of PANELS) $('#' + p).hidden = p !== id;
     document.body.classList.toggle('playing', !id);
-    $('#hud').hidden = id === 'menu' || id === 'practice' || id === 'over';
+    $('#hud').hidden = id === 'menu' || id === 'rival' || id === 'practice' || id === 'over';
   }
   controls(touch, hand) {
     const c = document.body.classList; c.toggle('touch', !!touch); c.toggle('lefty', hand < 0);
@@ -53,8 +53,10 @@ export class UI {
     const c = $('#coach'); c.querySelector('.steps').innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
     c.querySelector('h3').textContent = title; c.querySelector('p').textContent = text; c.querySelector('em').textContent = prog; $('#coachNext').textContent = next;
   }
-  over(win, score, st) {
-    $('#over h2').textContent = win ? 'You win the match' : 'Rival wins the match';
+  // The level played last stands out.
+  level(l) { for (const b of document.querySelectorAll('.levels button')) b.classList.toggle('primary', b.dataset.go === l); }
+  over(win, score, st, level) {
+    $('#over h2').textContent = win ? `You beat the ${level} rival` : `The ${level} rival wins`;
     const b = document.querySelectorAll('.final b'); b[0].textContent = score.player; b[1].textContent = score.ai;
     $('.stats').innerHTML = [['Rallies', st.rallies], ['Longest rally', `${st.longest} hits`], ['Fastest shot', `${Math.round(st.top * 3.6)} km/h`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   }
