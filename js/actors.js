@@ -168,6 +168,7 @@ export class BallView {
     this.q = new THREE.Quaternion(); this.ax = new V3();
   }
   clear() { this.hist.length = 0; }
+  wipe() { for (const m of this.marks) m.material.opacity = 0; }
   mark(p) { const m = this.marks[this.mi++ % this.marks.length]; m.position.x = p.x; m.position.z = p.z; m.material.opacity = 0.75; }
   // record() is called on the fixed clock so the trail does not depend on frame rate.
   record(p) { this.hist.unshift({ x: p.x, y: p.y, z: p.z }); if (this.hist.length > this.N) this.hist.pop(); }
@@ -192,9 +193,9 @@ export class BallView {
 }
 
 export class Opponent {
-  constructor(scene) {
+  constructor(scene, look = {}) {
     const g = this.g = new THREE.Group(); scene.add(g);
-    const skin = std(0xd2a07c, 0.62), shirt = std(0xc8452f, 0.85), shorts = std(0x20262f, 0.88), sock = std(0xf1f1ed, 0.9), shoe = std(0xf4f4f0, 0.6), sole = std(0x2a7fd0, 0.6), hair = std(0x3a261a, 0.9), cap = std(0xf3f3ee, 0.8);
+    const skin = std(0xd2a07c, 0.62), shirt = std(look.shirt || 0xc8452f, 0.85), shorts = std(0x20262f, 0.88), sock = std(0xf1f1ed, 0.9), shoe = std(0xf4f4f0, 0.6), sole = std(0x2a7fd0, 0.6), hair = std(0x3a261a, 0.9), cap = std(0xf3f3ee, 0.8);
     const M = (geo, mat, parent, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m; };
     const S = new THREE.SphereGeometry(1, 22, 16), lathe = pts => new THREE.LatheGeometry(pts.map(([y, r]) => new THREE.Vector2(r, y)), 22);
     // Torso: origin at the pelvis, facing +z
@@ -223,7 +224,7 @@ export class Opponent {
       s, up: L([[0, 0.047], [0.3, 0.049], [1, 0.036]], skin), sleeve: L([[0, 0], [0, 0.064], [0.3, 0.068], [0.56, 0.07], [0.56, 0.062], [0.5, 0.045]], shirt), fore: L([[0, 0.037], [0.25, 0.042], [1, 0.026]], skin),
       elb: M(S, skin, g, 0, 0, 0, 0.037, 0.037, 0.037), hand: M(S, skin, g, 0, 0, 0, 0.034, 0.046, 0.034), sh: new V3(), e: new V3(), w: new V3(),
     }));
-    this.paddle = buildPaddle('#ff7a3c', '#22262c'); scene.add(this.paddle);
+    this.paddle = buildPaddle(...(look.paddle || ['#ff7a3c', '#22262c'])); scene.add(this.paddle);
     this.ph = 0; this.lean = new V3(); this.sp = 0; this.pole = new V3(); this.t = 0; this.off = new V3(0.3, 1.0, 0.35);
   }
   set visible(v) { this.g.visible = this.paddle.visible = v; }
@@ -263,6 +264,27 @@ export class Opponent {
       bend(a.sh, a.w, 0.29, 0.28, this.pole.set(a.s * 0.6, -1, -0.35), a.e);
       span(a.up, a.sh, a.e); span(a.sleeve, a.sh, a.e); span(a.fore, a.e, a.w); a.elb.position.copy(a.e); a.hand.position.copy(a.w);
     }
+  }
+}
+
+// The player as others see them. Only replays show this: in play the camera is in their head.
+// It is the same figure, turned around, and mirrored for a left-handed player.
+export class PlayerBody {
+  constructor(scene) {
+    this.turn = new THREE.Group(); scene.add(this.turn);
+    this.fig = new Opponent(this.turn, { shirt: 0x2468b4, paddle: ['#d8ef3b', '#16191d'] });
+    this.me = { x: 0, z: 0, vx: 0, vz: 0, pose: null }; this.visible = false;
+  }
+  set visible(v) { this.turn.visible = v; }
+  update(p, hand, dt, ballP) {
+    this.turn.scale.set(-hand, 1, -1);
+    const f = a => ({ x: -a.x * hand, y: a.y, z: -a.z }), q = p.pose, m = this.me;
+    m.pose = { ...q, p: f(q.p), u: f(q.u), w: f(q.w), n: f(q.n) };
+    // In play the paddle is further out than an arm is long, so the figure stands closer to it.
+    const k = PADDLE.halfLen + PADDLE.handle * 0.6, gx = m.pose.p.x - m.pose.u.x * k, gz = m.pose.p.z - m.pose.u.z * k;
+    const to = { x: clamp(-p.x * hand, gx - 0.1, gx + 0.5), z: gz - 0.42 }, e = 1 - Math.exp(-dt * 12);
+    m.x += (to.x - m.x) * e; m.z += (to.z - m.z) * e; m.vx = -p.vx * hand; m.vz = -p.vz;
+    this.fig.update(m, dt, false, f(ballP));
   }
 }
 

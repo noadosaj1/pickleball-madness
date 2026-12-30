@@ -59,22 +59,30 @@ export class Rally {
   }
 }
 
-// Score keeping: only the server scores, first to 11, win by 2.
+// Match lengths. A match of n sets ends when one side has won more than half of them.
+export const LENGTHS = { blitz: 1, classic: 3, marathon: 5 };
+
+// Score keeping: only the server scores, sets to 11, win by 2. The first serve of each set alternates.
 export class Match {
-  constructor(first = 'player', target = 11) {
-    this.score = { player: 0, ai: 0 }; this.server = first; this.target = target; this.winner = null;
+  constructor(first = 'player', target = 11, best = 1) {
+    this.score = { player: 0, ai: 0 }; this.server = this.first = first; this.target = target; this.winner = null;
+    this.best = best; this.sets = { player: 0, ai: 0 }; this.past = [];        // past: the score of each finished set
   }
   get serveX() { return serveX(this.server, this.score[this.server]); }
   award(winner) {
     if (this.winner) return 'over';
     if (winner !== this.server) { this.server = winner; return 'sideout'; }
     const a = ++this.score[winner], b = this.score[other(winner)];
-    if (a >= this.target && a - b >= 2) { this.winner = winner; return 'match'; }
-    return 'point';
+    if (a < this.target || a - b < 2) return 'point';
+    this.past.push({ ...this.score });
+    if (++this.sets[winner] > this.best / 2) { this.winner = winner; return 'match'; }
+    this.score = { player: 0, ai: 0 }; this.server = this.first = other(this.first);
+    return 'set';
   }
-  // Who would win the match by winning the next rally, if anyone.
-  get matchPoint() {
+  // Who would win the set, or the match, by winning the next rally, if anyone.
+  get setPoint() {
     const a = this.score[this.server] + 1, b = this.score[other(this.server)];
     return !this.winner && a >= this.target && a - b >= 2 ? this.server : null;
   }
+  get matchPoint() { const s = this.setPoint; return s && this.sets[s] + 1 > this.best / 2 ? s : null; }
 }

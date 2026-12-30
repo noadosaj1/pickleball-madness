@@ -16,8 +16,8 @@
 
 <div id="hud" hidden>
   <div id="board">
-    <div class="row" data-side="player"><i></i><span>You</span><b>0</b></div>
-    <div class="row" data-side="ai"><i></i><span>Rival</span><b>0</b></div>
+    <div class="row" data-side="player"><i></i><span>You</span><em>0</em><b>0</b></div>
+    <div class="row" data-side="ai"><i></i><span>Rival</span><em>0</em><b>0</b></div>
   </div>
   <div id="drill" hidden></div>
   <button id="pauseBtn" type="button" aria-label="Pause">
@@ -25,6 +25,7 @@
   </button>
   <div id="call" role="status" aria-live="polite"><strong></strong><span></span></div>
   <div id="hint"></div>
+  <div id="replay" hidden><strong>Replay</strong><button type="button" id="skip">Skip</button></div>
   <div id="stick" aria-hidden="true"><i></i></div>
   <div id="swipe" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20V5M6 11l6-6 6 6"/></svg></div>
   <div id="coach" hidden>
@@ -48,7 +49,13 @@
   </section>
 
   <section id="rival" class="panel" hidden>
-    <h2>Choose your rival</h2>
+    <h2>Play a match</h2>
+    <fieldset class="lengths"><legend>Match length</legend>
+      <label><input type="radio" name="length" value="blitz"><span><b>Blitz</b>1 set</span></label>
+      <label><input type="radio" name="length" value="classic"><span><b>Classic</b>Best of 3</span></label>
+      <label><input type="radio" name="length" value="marathon"><span><b>Marathon</b>Best of 5</span></label>
+    </fieldset>
+    <h3>Choose your rival to start</h3>
     <nav class="levels">
       <button type="button" data-go="easy"><b>Easy</b><span>Hits close to you and makes mistakes</span></button>
       <button type="button" data-go="medium"><b>Medium</b><span>Moves well and mixes its shots</span></button>
@@ -92,6 +99,10 @@
       <label><input type="radio" name="look" value="off"><span>Off</span></label>
     </fieldset>
     <label class="slide" id="headRow"><span>Head movement</span><output id="headOut"></output><input id="head" type="range" min="0.3" max="1" step="0.05"></label>
+    <fieldset><legend>Slow-motion replays</legend>
+      <label><input type="radio" name="replay" value="on"><span>On</span></label>
+      <label><input type="radio" name="replay" value="off"><span>Off</span></label>
+    </fieldset>
     <nav class="line"><button type="button" class="primary" data-go="back">Done</button></nav>
   </section>
 
@@ -108,6 +119,7 @@
   <section id="over" class="panel" hidden>
     <h2></h2>
     <div class="final"><span>You</span><b></b><b></b><span>Rival</span></div>
+    <p class="setline" hidden></p>
     <dl class="stats"></dl>
     <nav><button type="button" class="primary" data-go="match">Play again</button><button type="button" data-go="menu">Main menu</button></nav>
   </section>

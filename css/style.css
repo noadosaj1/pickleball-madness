@@ -24,6 +24,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #board span { font-weight: 600; }
 #board b { height: 100%; display: grid; place-items: center; font: 700 26px/1 var(--tight); font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, .08); }
 #board .serving b { background: var(--ball); color: var(--ink); }
+#board em { display: none; font-style: normal; font-weight: 600; text-align: center; color: var(--soft); font-variant-numeric: tabular-nums; }
+#board.sets { width: 206px; } #board.sets .row { grid-template-columns: 22px 1fr 30px 50px; } #board.sets em { display: block; }
+#replay { position: absolute; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 18px; padding: 8px 8px 8px 22px; border-radius: 10px; background: var(--panel); }
+#replay strong { font: 700 24px/1 var(--tight); color: var(--ball); }
+#skip { pointer-events: auto; min-height: 46px; padding: 0 24px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255, 255, 255, .1); font-weight: 600; } #skip:hover { border-color: var(--ball); }
+body.replaying, body.replaying #view, body.replaying #hud { cursor: auto; } .replaying :is(#stick, #swipe, #hint) { visibility: hidden; }
 #drill { position: absolute; top: max(18px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); display: flex; gap: 22px; padding: 10px 18px; border-radius: 8px; background: var(--panel); }
 #drill div { min-width: 58px; } #drill b { display: block; font: 700 26px/1.1 var(--tight); font-variant-numeric: tabular-nums; } #drill span { font-size: 14px; color: var(--soft); }
 #pauseBtn { position: absolute; top: max(18px, env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right)); width: 46px; height: 46px; display: grid; place-items: center; pointer-events: auto; cursor: pointer; border: 0; border-radius: 8px; background: var(--panel); }
@@ -34,7 +40,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #call span { color: var(--soft); } #call span:empty { display: none; }
 #hint { position: absolute; top: max(18px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 440px); padding: 8px 18px; border-radius: 8px; background: var(--panel); text-align: center; transition: opacity .25s; }
 #hint:empty { opacity: 0; }
-body:not(.playing) :is(#hint, #pauseBtn, #coach, #call) { visibility: hidden; }
+body:not(.playing) :is(#hint, #pauseBtn, #coach, #call, #replay) { visibility: hidden; }
 #coach { position: absolute; top: max(18px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); width: min(370px, 44vw); padding: 16px 20px 16px; border-radius: 10px; background: var(--panel); }
 #coach h3 { font: 700 24px/1.2 var(--tight); margin: 10px 0 6px; } #coach p { white-space: pre-line; }
 #coach .steps { display: flex; gap: 5px; } #coach .steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); } #coach .steps i.on { background: var(--ball); }
@@ -59,6 +65,7 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
 .slide.dim { opacity: .45; }
 #settings .slide { margin-bottom: 14px; } #settings fieldset { margin-bottom: 16px; } #settings h2 { margin-bottom: 18px; } #settings nav.line { margin-top: 20px; }
 .final { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; } .final b { font: 800 76px/1 var(--tight); font-variant-numeric: tabular-nums; } .final b + b { color: var(--soft); } .final b + b::before { content: ""; display: inline-block; width: 22px; height: 5px; margin-right: 16px; vertical-align: 24px; background: var(--line); }
+.setline { margin: -8px 0 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 30px; margin-bottom: 28px; } .stats div { display: flex; flex-direction: column-reverse; } .stats dt { font-size: 14px; color: #c3d1d8; } .stats dd { margin: 0; font: 700 26px/1.2 var(--tight); }
 #menu .quiet { margin-top: 22px; padding: 8px 0; border: 0; background: none; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ball); }
 #news { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 22, 33, .6); }
@@ -70,6 +77,8 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
 @media (prefers-reduced-motion: reduce) { #call, #hint { transition: none; } }
 
 .levels { max-width: 400px; } .levels button { padding-block: 9px; } .levels b { display: block; font-size: 19px; } .levels span { font-weight: 500; font-size: 15px; color: var(--soft); } .levels .primary span { color: #35460a; }
+#rival h2 { margin-bottom: 16px; } #rival h3 { font: 600 17px/1.45 var(--face); margin-bottom: 8px; }
+.lengths { max-width: 400px; display: grid; grid-template-columns: repeat(3, 1fr); } .lengths legend { margin-bottom: 8px; } .lengths span { font-size: 15px; padding: 9px 14px; } .lengths b { display: block; font-size: 17px; font-weight: 600; }
 
 /* Touch controls */
 #stick, #swipe { display: none; position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); border-radius: 50%; }
@@ -87,7 +96,7 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
 @media (max-width: 600px) {
   .touch .turn { display: block; }
   h1 { font-size: 60px; margin-bottom: 24px; } h2 { font-size: 36px; margin-bottom: 18px; } nav { max-width: none; }
-  #board { width: 148px; } #board .row { height: 36px; grid-template-columns: 20px 1fr 42px; } #board b { font-size: 22px; }
+  #board { width: 148px; } #board.sets { width: 172px; } #board .row { height: 36px; grid-template-columns: 20px 1fr 42px; } #board.sets .row { grid-template-columns: 20px 1fr 24px 42px; } #board b { font-size: 22px; }
   #drill { gap: 12px; padding: 8px 12px; } #drill div { min-width: 44px; } #drill b { font-size: 21px; } #drill span { font-size: 13px; }
   #hint { top: calc(max(18px, env(safe-area-inset-top)) + 90px); width: max-content; max-width: calc(100vw - 40px); font-size: 15px; }
   #call { top: 24%; width: max-content; padding: 10px 20px; } #call strong { font-size: 26px; }
@@ -100,12 +109,14 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
   #practice, #rival { width: min(640px, 100%); } .levels { max-width: none; grid-template-columns: repeat(3, 1fr); } .levels button { padding-inline: 14px; align-content: start; }
   #settings { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; } #settings h2 { margin-bottom: 8px; } #settings nav.line { grid-area: 1 / 2; justify-self: end; margin: 0; }
  fieldset { margin-bottom: 12px; } fieldset span { padding: 7px 13px; } nav.line { margin-top: 14px; }
-  #board { width: 148px; } #board .row { height: 34px; grid-template-columns: 20px 1fr 42px; } #board b { font-size: 21px; }
+  #board { width: 148px; } #board.sets { width: 172px; } #board .row { height: 34px; grid-template-columns: 20px 1fr 42px; } #board.sets .row { grid-template-columns: 20px 1fr 24px 42px; }
+  .lengths { max-width: none; } .lengths span { display: flex; gap: 8px; align-items: baseline; } #rival h2 { margin-bottom: 6px; } #rival h3 { margin-bottom: 6px; } #replay { bottom: max(14px, env(safe-area-inset-bottom)); } #board b { font-size: 21px; }
   #drill { gap: 14px; padding: 6px 14px; } #drill div { min-width: 46px; } #drill b { font-size: 20px; } #drill span { font-size: 13px; }
   #hint { max-width: calc(100vw - 420px); font-size: 15px; padding: 6px 14px; }
   #call { top: 20%; padding: 8px 20px; } #call strong { font-size: 25px; } #call span { font-size: 15px; }
   #coach { left: 50%; transform: translateX(-50%); width: min(470px, 56vw); padding: 10px 14px; font-size: 14px; line-height: 1.35; }
   #coach h3 { font-size: 18px; margin: 6px 0 2px; } #coach .foot { margin-top: 6px; } #coachNext { padding: 5px 12px; font-size: 14px; }
   .final b { font-size: 52px; } .final { margin-bottom: 10px; } .stats { margin-bottom: 14px; } #over nav { display: flex; max-width: none; }
+  #settings fieldset { margin-bottom: 8px; } #settings .slide { margin-bottom: 6px; row-gap: 2px; } #settings legend, #rival legend { margin-bottom: 4px; } #settings fieldset span, .lengths span { padding: 5px 12px; } .levels button { padding-block: 6px; line-height: 1.3; } #rival nav.line { margin-top: 8px; } #rival .lengths { margin-bottom: 8px; }
   #news { padding: 12px; } #news .card { width: min(620px, 100%); padding: 18px 22px; } #news ul { margin: 10px 0 14px; gap: 8px; }
 }
