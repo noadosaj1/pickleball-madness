@@ -22,6 +22,8 @@ For GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (r
 
 A match is one set (Blitz), best of three (Classic) or best of five (Marathon). Sets go to 11, win by 2. After a winning shot a slow-motion replay plays. Skip it with the button or Space, or turn replays off in Settings.
 
+The boss ladder is five rivals in a row, each with their own style. Beating one unlocks the next, and the browser remembers how far you got.
+
 On a phone or tablet without a mouse, one thumb walks with a joystick and the other drags the paddle and swipes. The sides swap with the paddle hand in Settings. It plays in both directions, but sideways shows more of the court.
 
 ## How a swing works
@@ -45,6 +47,8 @@ The game helps with what a flat screen hides: a racket that points near the inco
 - `js/rules.js`: faults, serving and scoring
 - `js/replay.js`: remembers the last shot and plays a winner back in slow motion
 - `js/ai.js`: the opponent and its three levels, which swings a paddle through the same physics
+- `js/ladder.js`: the five rivals of the boss ladder: how they play, look and stand
+- `img/`: their pictures for the ladder and the VS screen, drawn by `tools/portraits.html`
 - `js/game.js`: the simulation, with no browser code
 - `js/world.js`, `js/actors.js`, `js/audio.js`, `js/ui.js`, `js/tutorial.js`, `js/main.js`: graphics, sound, menus and input
 - `js/news.js`: the "What's new" popup. Add an entry here with every update players can notice

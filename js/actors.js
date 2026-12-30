@@ -196,6 +196,7 @@ export class Opponent {
   constructor(scene, look = {}) {
     const g = this.g = new THREE.Group(); scene.add(g);
     const skin = std(0xd2a07c, 0.62), shirt = std(look.shirt || 0xc8452f, 0.85), shorts = std(0x20262f, 0.88), sock = std(0xf1f1ed, 0.9), shoe = std(0xf4f4f0, 0.6), sole = std(0x2a7fd0, 0.6), hair = std(0x3a261a, 0.9), cap = std(0xf3f3ee, 0.8);
+    this.mats = { skin, shirt, shorts, hair, cap }; this.wear = {}; this.brows = [];
     const M = (geo, mat, parent, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m; };
     const S = new THREE.SphereGeometry(1, 22, 16), lathe = pts => new THREE.LatheGeometry(pts.map(([y, r]) => new THREE.Vector2(r, y)), 22);
     // Torso: origin at the pelvis, facing +z
@@ -204,12 +205,23 @@ export class Opponent {
     for (const s of [-1, 1]) M(S, shirt, torso, s * 0.168, 0.44, 0, 0.066, 0.062, 0.066);
     M(new THREE.CylinderGeometry(0.052, 0.06, 0.13, 14), skin, torso, 0, 0.59, 0.004);
     const head = this.head = new THREE.Group(); head.position.set(0, 0.715, 0.018); torso.add(head);
-    M(S, skin, head, 0, 0.012, 0, 0.082, 0.108, 0.096); M(S, skin, head, 0, -0.055, 0.02, 0.058, 0.056, 0.066);
-    M(S, skin, head, 0, -0.008, 0.098, 0.013, 0.02, 0.016); for (const s of [-1, 1]) { M(S, skin, head, s * 0.083, -0.002, -0.005, 0.012, 0.027, 0.018); M(S, std(0xffffff, 0.3), head, s * 0.031, 0.02, 0.083, 0.0125, 0.0085, 0.008); M(S, std(0x2b1c12, 0.3), head, s * 0.031, 0.02, 0.0895, 0.0058, 0.0062, 0.004); M(S, hair, head, s * 0.031, 0.041, 0.088, 0.018, 0.0042, 0.007); }
-    M(S, std(0x9c5546, 0.6), head, 0, -0.05, 0.081, 0.021, 0.0055, 0.008);
+    M(S, skin, head, 0, 0.012, 0, 0.082, 0.108, 0.096); M(S, skin, head, 0, -0.05, 0.008, 0.063, 0.062, 0.0705);
+    M(S, skin, head, 0, -0.008, 0.098, 0.013, 0.02, 0.016); for (const s of [-1, 1]) { M(S, skin, head, s * 0.083, -0.002, -0.005, 0.012, 0.027, 0.018); M(S, std(0xffffff, 0.3), head, s * 0.031, 0.02, 0.083, 0.0125, 0.0085, 0.008); M(S, std(0x2b1c12, 0.3), head, s * 0.031, 0.02, 0.0895, 0.0058, 0.0062, 0.004); this.brows.push(Object.assign(M(S, hair, head, s * 0.031, 0.041, 0.088, 0.018, 0.0042, 0.007), { side: s })); }
+    this.mouth = M(S, std(0x9c5546, 0.6), head, 0, -0.05, 0.077, 0.021, 0.0055, 0.008);
+    this.grin = M(new THREE.TorusGeometry(0.021, 0.0035, 8, 16, Math.PI), std(0x7a3a30, 0.6), head, 0, -0.04, 0.078, 1, 0.7, 1); this.grin.rotation.z = Math.PI;
     M(S, hair, head, 0, 0.012, -0.018, 0.0865, 0.1, 0.09);
-    M(new THREE.SphereGeometry(1, 22, 10, 0, 7, 0, Math.PI / 2), cap, head, 0, 0.044, -0.004, 0.091, 0.082, 0.104);
+    const dome = M(new THREE.SphereGeometry(1, 22, 10, 0, 7, 0, Math.PI / 2), cap, head, 0, 0.044, -0.004, 0.091, 0.082, 0.104);
     const brim = M(new THREE.CylinderGeometry(1, 1, 1, 22, 1, false, -Math.PI / 2, Math.PI), cap, head, 0, 0.05, 0.07, 0.076, 0.007, 0.095); brim.rotation.x = 0.16;
+    // Other things to wear, chosen in dress()
+    const group = (...m) => { const o = new THREE.Group(); head.add(o); o.add(...m); return o; };
+    const ring = (r, h) => new THREE.CylinderGeometry(r, r, h, 28, 1, true), wrap = Object.assign(cap.clone(), { side: THREE.DoubleSide }); this.wrap = wrap;
+    this.wear.cap = group(dome, brim);
+    this.wear.band = group(M(ring(1, 0.026), wrap, head, 0, 0.066, -0.01, 0.087, 1, 0.1));
+    const peak = brim.clone(); this.wear.visor = group(M(ring(1, 0.03), wrap, head, 0, 0.056, -0.006, 0.09, 1, 0.103), peak);
+    this.wear.crown = group(M(ring(1, 0.03), wrap, head, 0, 0.1, -0.01, 0.075, 1, 0.085), ...Array.from({ length: 7 }, (_, i) => { const a = i / 7 * Math.PI * 2; return M(new THREE.ConeGeometry(0.018, 0.05, 4), cap, head, Math.sin(a) * 0.074, 0.137, -0.01 + Math.cos(a) * 0.084); }));
+    this.wear.hair = group(M(new THREE.SphereGeometry(1, 24, 12, 0, 7, 0, 1.45), hair, head, 0, 0.03, -0.014, 0.0885, 0.1, 0.1));
+    this.wear.tail = group(M(S, hair, head, 0, 0.035, -0.118, 0.034, 0.036, 0.034), M(S, hair, head, 0.004, -0.045, -0.142, 0.03, 0.085, 0.03));
+    this.wear.beard = group(M(S, hair, head, 0, -0.075, 0.032, 0.058, 0.046, 0.06), M(S, hair, head, 0, -0.033, 0.086, 0.026, 0.006, 0.01));
     // Shorts
     this.pelvis = new THREE.Group(); g.add(this.pelvis);
     M(lathe([[-0.13, 0], [-0.13, 0.13], [-0.06, 0.168], [0.03, 0.166], [0.03, 0]]), shorts, this.pelvis, 0, 0, 0, 1.05, 1, 0.74);
@@ -224,8 +236,18 @@ export class Opponent {
       s, up: L([[0, 0.047], [0.3, 0.049], [1, 0.036]], skin), sleeve: L([[0, 0], [0, 0.064], [0.3, 0.068], [0.56, 0.07], [0.56, 0.062], [0.5, 0.045]], shirt), fore: L([[0, 0.037], [0.25, 0.042], [1, 0.026]], skin),
       elb: M(S, skin, g, 0, 0, 0, 0.037, 0.037, 0.037), hand: M(S, skin, g, 0, 0, 0, 0.034, 0.046, 0.034), sh: new V3(), e: new V3(), w: new V3(),
     }));
-    this.paddle = buildPaddle(...(look.paddle || ['#ff7a3c', '#22262c'])); scene.add(this.paddle);
+    this.home = scene; this.dress(look);
     this.ph = 0; this.lean = new V3(); this.sp = 0; this.pole = new V3(); this.t = 0; this.off = new V3(0.3, 1.0, 0.35);
+  }
+  // Changes clothes, hair, face and paddle. Anything left out is what the rival wears by default.
+  dress({ shirt = 0xc8452f, shorts = 0x20262f, skin = 0xd2a07c, hair = 0x3a261a, cap = 0xf3f3ee, hat = 'cap', tail = false, beard = false, brow = 0, smile = 0, paddle = ['#ff7a3c', '#22262c'] } = {}) {
+    const m = this.mats; m.shirt.color.set(shirt); m.shorts.color.set(shorts); m.skin.color.set(skin); m.hair.color.set(hair); m.cap.color.set(cap); this.wrap.color.set(cap);
+    for (const k of ['cap', 'band', 'visor', 'crown']) this.wear[k].visible = k === hat;
+    this.wear.hair.visible = hat !== 'cap'; this.wear.tail.visible = tail; this.wear.beard.visible = beard;
+    for (const b of this.brows) { b.rotation.z = b.side * brow; b.scale.y = brow > 0.3 ? 0.006 : 0.0042; }
+    this.grin.visible = smile > 0; this.grin.scale.y = 0.7 * smile; this.mouth.visible = !smile;
+    const old = this.paddle; this.paddle = buildPaddle(...paddle); this.home.add(this.paddle);
+    if (old) { this.paddle.visible = old.visible; this.home.remove(old); old.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
   }
   set visible(v) { this.g.visible = this.paddle.visible = v; }
   update(ai, dt, holding, ballP) {
@@ -267,12 +289,13 @@ export class Opponent {
   }
 }
 
+export const YOUR_LOOK = { shirt: 0x2468b4, brow: 0.12, paddle: ['#d8ef3b', '#16191d'] };
 // The player as others see them. Only replays show this: in play the camera is in their head.
 // It is the same figure, turned around, and mirrored for a left-handed player.
 export class PlayerBody {
   constructor(scene) {
     this.turn = new THREE.Group(); scene.add(this.turn);
-    this.fig = new Opponent(this.turn, { shirt: 0x2468b4, paddle: ['#d8ef3b', '#16191d'] });
+    this.fig = new Opponent(this.turn, YOUR_LOOK);
     this.me = { x: 0, z: 0, vx: 0, vz: 0, pose: null }; this.visible = false;
   }
   set visible(v) { this.turn.visible = v; }

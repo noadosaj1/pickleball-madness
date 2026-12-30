@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const PANELS = ['menu', 'rival', 'practice', 'settings', 'paused', 'over'];
+const PANELS = ['menu', 'rival', 'practice', 'ladder', 'settings', 'paused', 'over'];
 
 export class UI {
   constructor(on) {
@@ -12,13 +12,13 @@ export class UI {
       b.addEventListener('pointerup', e => { if (e.pointerType === 'touch') { at = e.timeStamp; b.blur(); on(cmd); } });
       b.addEventListener('click', e => { if (e.timeStamp - at > 700) { b.blur(); on(cmd); } });
     };
-    tap($('#skip'), 'skip'); tap($('#pauseBtn'), 'pause'); tap($('#coachNext'), 'coachNext');
+    tap($('#skip'), 'skip'); tap($('#pauseBtn'), 'pause'); tap($('#vs'), 'vsSkip'); tap($('#coachNext'), 'coachNext');
   }
   panel(id) {
-    this.shown = id; $('#shade').hidden = !id;
+    this.shown = id; $('#shade').hidden = !id || id === 'vs';
     for (const p of PANELS) $('#' + p).hidden = p !== id;
     document.body.classList.toggle('playing', !id);
-    $('#hud').hidden = id === 'menu' || id === 'rival' || id === 'practice' || id === 'over';
+    $('#hud').hidden = id === 'menu' || id === 'rival' || id === 'ladder' || id === 'vs' || id === 'practice' || id === 'over';
   }
   controls(touch, hand) {
     const c = document.body.classList; c.toggle('touch', !!touch); c.toggle('lefty', hand < 0);
@@ -57,10 +57,42 @@ export class UI {
   }
   // The level played last stands out.
   level(l) { for (const b of document.querySelectorAll('.levels button')) b.classList.toggle('primary', b.dataset.go === l); }
-  over(win, { score, sets, past, stats: st }, level) {
+  // Names on the scoreboard and on the end screen.
+  foe(name) { for (const e of document.querySelectorAll('.foe-name')) e.textContent = name; }
+  // The ladder: beaten rivals, the one to play now, and the ones still locked.
+  ladder(rivals, beaten, pics) {
+    $('#ladder p').textContent = beaten >= rivals.length ? 'You beat them all. Play anyone again.' : 'Beat a rival to unlock the next one.';
+    $('.rungs').innerHTML = rivals.map((r, i) => {
+      const state = i < beaten ? 'beaten' : i === beaten ? 'now' : 'locked';
+      return `<button type="button" class="${state}" data-go="boss${i}" style="--c:${r.color};--i:${i}" ${state === 'locked' ? 'disabled' : ''}>
+        <span class="pic"><img src="${pics[i]}" alt=""></span><span class="who"><small>${i + 1}. ${r.title}</small><b>${r.name}</b>
+        <span>${state === 'locked' ? `Beat ${rivals[i - 1].name} first` : r.style}</span><em>${{ beaten: 'Beaten', now: 'Play', locked: 'Locked' }[state]}<i>${r.sets > 1 ? `Best of ${r.sets}` : '1 set'}</i></em></span></button>`;
+    }).join('');
+  }
+  // Two players meet: { you, foe: { name, tag, line, pic, color }, match }. Fits any two, online ones too.
+  // Calls back on impact and once when it starts to leave; vsEnd() ends it early.
+  vs({ you, foe, match }, hit, done) {
+    const v = $('#vs'); this.vsStop();
+    for (const [side, p] of [['.you', you], ['.foe', foe]]) {
+      const e = v.querySelector(side); e.style.setProperty('--c', p.color); e.querySelector('img').src = p.pic;
+      e.querySelector('small').textContent = p.tag; e.querySelector('strong').textContent = p.name; e.querySelector('.bar span').textContent = p.line;
+    }
+    v.querySelector('.match').textContent = match;
+    v.querySelector('.sparks').innerHTML = Array.from({ length: 22 }, () => { const a = Math.random() * Math.PI * 2, d = 16 + Math.random() * 40; return `<i style="--x:${(Math.cos(a) * d).toFixed(1)}vmax;--y:${(Math.sin(a) * d).toFixed(1)}vmax;--s:${(2 + Math.random() * 5).toFixed(1)}px;--t:${(0.7 + Math.random() * 1.1).toFixed(2)}s"></i>`; }).join('');
+    v.className = ''; v.hidden = false; void v.offsetWidth; v.className = 'on';
+    this.vsDone = done; this.vt = [setTimeout(hit, 620), setTimeout(() => this.vsEnd(), 4000)];
+  }
+  vsEnd() {
+    const f = this.vsDone; if (!f) return;
+    this.vsStop(); $('#vs').hidden = false; $('#vs').className = 'on out'; this.vt = [setTimeout(() => this.vsStop(), 520)]; f();
+  }
+  vsStop() { for (const t of this.vt || []) clearTimeout(t); this.vt = []; this.vsDone = null; $('#vs').hidden = true; }
+  // end: { title, note, go, label, ladder } says what the buttons offer.
+  over(win, { score, sets, past, stats: st }, end) {
     const many = past.length > 1, top = many ? sets : score, last = $('.setline');
     last.hidden = !many; last.textContent = 'Sets: ' + past.map(p => `${p.player} – ${p.ai}`).join(',  ');
-    $('#over h2').textContent = win ? `You beat the ${level} rival` : `The ${level} rival wins`;
+    $('#over h2').textContent = end.title; const note = $('#over .note'); note.hidden = !end.note; note.textContent = end.note || '';
+    const go = $('#over .primary'); go.dataset.go = end.go; go.textContent = end.label; $('#over [data-go=ladder]').hidden = !end.ladder;
     const b = document.querySelectorAll('.final b'); b[0].textContent = top.player; b[1].textContent = top.ai;
     $('.stats').innerHTML = [['Rallies', st.rallies], ['Longest rally', `${st.longest} hits`], ['Fastest shot', `${Math.round(st.top * 3.6)} km/h`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   }

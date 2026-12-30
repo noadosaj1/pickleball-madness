@@ -49,6 +49,8 @@ export class Sound {
   net(speed, pan) { if (!this.ok) return; const k = Math.min(1, speed / 14); this.burst(900 + 500 * k, 0.6, 0.16, 0.08 + 0.3 * k, pan, 'bandpass', 0.006); this.tone(150, 80, 0.1, 0.12 + 0.25 * k, pan); }
   cord(speed, pan) { if (!this.ok) return; const k = Math.min(1, speed / 10); this.burst(2100, 1.6, 0.05, 0.12 + 0.3 * k, pan); this.tone(330, 210, 0.09, 0.15 + 0.25 * k, pan, 'triangle'); }
   machine() { if (!this.ok) return; this.burst(420, 1.2, 0.09, 0.22, 0, 'bandpass', 0.004); this.tone(170, 90, 0.09, 0.22, 0); }
+  whoosh() { if (!this.ok) return; this.burst(700, 0.7, 0.42, 0.4, 0, 'bandpass', 0.24); }
+  slam() { if (!this.ok) return; this.burst(260, 0.6, 0.5, 0.5, 0, 'lowpass', 0.002); this.tone(120, 38, 0.6, 0.5, 0); this.tone(660, 640, 0.5, 0.05, 0, 'triangle'); }
   chime(good) { if (!this.ok) return; (good ? [523, 784] : [392, 311]).forEach((f, i) => this.tone(f, f, 0.22, 0.09, 0, 'triangle', 0.12 + i * 0.09)); }
   fanfare(win) { if (!this.ok) return; (win ? [523, 659, 784, 1047] : [440, 392, 330, 262]).forEach((f, i) => this.tone(f, f, 0.4, 0.12, 0, 'triangle', i * 0.14)); }
 }

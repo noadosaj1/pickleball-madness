@@ -1,6 +1,10 @@
 // What players read in the "What's new" popup. For each update that players can notice,
 // add one entry at the top with the next id. The popup shows once per new id.
 export const NEWS = [
+  { id: 9, date: '30 December 2026', items: [
+    ['Boss ladder', 'Climb past five rivals who all look and play differently. Beat one to unlock the next.'],
+    ['VS screen', 'Meet your rival before every ladder match. Tap, click or press Space to skip it.'],
+  ] },
   { id: 8, date: '30 December 2026', items: [
     ['Pick your match length', 'Blitz is one set. Classic is best of three and Marathon is best of five.'],
     ['Slow-motion replays', 'Watch the winning shot again, or skip it. You can turn replays off in Settings.'],

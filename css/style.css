@@ -80,6 +80,64 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
 #rival h2 { margin-bottom: 16px; } #rival h3 { font: 600 17px/1.45 var(--face); margin-bottom: 8px; }
 .lengths { max-width: 400px; display: grid; grid-template-columns: repeat(3, 1fr); } .lengths legend { margin-bottom: 8px; } .lengths span { font-size: 15px; padding: 9px 14px; } .lengths b { display: block; font-size: 17px; font-weight: 600; }
 
+/* Boss ladder */
+#ladder { width: min(1120px, 100%); } #ladder h2 { margin-bottom: 4px; } #ladder p { color: #d2dee3; } .note { margin: -14px 0 18px; color: #d2dee3; }
+.rungs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-items: end; margin-top: -28px; }
+.rungs button { position: relative; display: block; padding: 0; margin-bottom: calc(var(--i) * 24px); overflow: hidden; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: #0b1d2b; }
+.rungs .pic { display: block; height: 170px; overflow: hidden; background: radial-gradient(circle at 50% 30%, var(--c), color-mix(in srgb, var(--c) 35%, #0b1d2b) 90%); }
+.rungs img { display: block; width: 100%; height: 215px; object-fit: cover; object-position: 50% 0; transition: transform .2s; }
+.rungs button:not(:disabled):hover { border-color: var(--ball); } .rungs button:not(:disabled):hover img { transform: scale(1.05); }
+.rungs .who { display: block; padding: 10px 13px 12px; } .rungs small { font-size: 13px; color: var(--soft); } .rungs b { display: block; font: 800 27px/1.1 var(--tight); }
+.rungs .who span { display: block; min-height: 60px; margin: 4px 0 8px; font-size: 14px; line-height: 1.4; color: #d2dee3; }
+.rungs em { display: flex; justify-content: space-between; align-items: center; font-style: normal; font-weight: 600; font-size: 15px; } .rungs em i { font-style: normal; font-weight: 500; font-size: 13px; color: var(--soft); }
+.rungs .now { border: 2px solid var(--ball); } .rungs .now em { color: var(--ball); } .rungs .beaten em { color: #8fe0b4; }
+.rungs .locked { cursor: default; } .rungs .locked .pic { background: #14293a; } .rungs .locked img { filter: brightness(0); opacity: .45; } .rungs .locked em { color: var(--soft); }
+
+/* VS screen */
+#vs { position: absolute; inset: 0; overflow: hidden; cursor: pointer; --slant: 7vw; }
+#vs .half { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(circle at var(--fx) 34%, var(--c), color-mix(in srgb, var(--c) 30%, #070d18) 62%, #070d18); }
+#vs .you { --fx: 25%; --from: -101%; clip-path: polygon(0 0, calc(50% + var(--slant)) 0, calc(50% - var(--slant)) 100%, 0 100%); }
+#vs .foe { --fx: 78%; --from: 101%; clip-path: polygon(calc(50% + var(--slant)) 0, 100% 0, 100% 100%, calc(50% - var(--slant)) 100%); }
+#vs .rays { position: absolute; left: var(--fx); top: 34%; width: 260vmax; height: 260vmax; margin: -130vmax; background: repeating-conic-gradient(rgba(255, 255, 255, .09) 0 4deg, transparent 4deg 11deg, rgba(0, 0, 0, .14) 11deg 15deg, transparent 15deg 20deg); }
+#vs img { position: absolute; left: var(--fx); bottom: -6%; height: 106%; transform: translateX(-50%); filter: drop-shadow(0 0 26px rgba(0, 0, 0, .45)); }
+#vs .bar { position: absolute; width: 43%; min-width: 0; padding: 12px 46px 14px; background: rgba(6, 12, 22, .9); clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); }
+#vs .you .bar { left: 2%; bottom: 17%; } #vs .foe .bar { right: 2%; bottom: 8%; text-align: right; }
+#vs .bar::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--c); filter: brightness(1.5); }
+#vs small { display: block; font-size: clamp(13px, 2.4vmin, 18px); font-weight: 600; color: #d2dee3; } #vs strong { display: block; font: italic 900 clamp(36px, 10vmin, 92px)/1 var(--tight); text-transform: uppercase; } #vs .bar span { font-size: clamp(14px, 2.6vmin, 20px); }
+#vs .seam { position: absolute; left: 50%; top: 50%; width: 7px; height: 220vmax; margin: -110vmax -3.5px; background: #fff; box-shadow: 0 0 26px 7px rgba(220, 240, 44, .75); transform: rotate(var(--lean, 8deg)); }
+#vs .mark { position: absolute; left: 50%; top: 45%; display: flex; transform: translate(-50%, -50%); color: #fff; font: italic 900 clamp(84px, 27vmin, 250px)/.8 var(--tight); filter: drop-shadow(0 6px 0 rgba(6, 12, 22, .85)) drop-shadow(0 0 26px rgba(6, 12, 22, .6)); }
+#vs .mark b { font-weight: 900; } #vs .mark b + b { margin: .2em 0 0 -.06em; color: var(--ball); }
+#vs .match { position: absolute; top: max(4%, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 7px 22px; white-space: nowrap; font-weight: 600; background: rgba(6, 12, 22, .9); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+#vs .sparks { position: absolute; left: 50%; top: 45%; } #vs .sparks i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #f3ff9a; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #vs.on .half { animation: vs-in .42s cubic-bezier(.2, .9, .3, 1) both; } #vs.on .rays { animation: vs-spin 60s linear infinite; }
+  #vs.on img { animation: vs-pic .6s .12s cubic-bezier(.15, .9, .25, 1) both, vs-drift 4s .72s linear both; }
+  #vs.on .bar { animation: vs-in .4s .34s cubic-bezier(.15, .9, .25, 1.05) both; }
+  #vs.on .seam { animation: vs-seam .3s .34s ease-out both; } #vs.on .mark { animation: vs-mark .26s .42s cubic-bezier(.5, 0, .9, .5) both; }
+  #vs.on .match { animation: vs-fade .3s .95s both; } #vs.on .sparks i { animation: vs-spark var(--t) .64s cubic-bezier(.1, .8, .3, 1) both; }
+  #vs.on { animation: vs-shake .38s .66s linear; }
+  #vs.out { animation: none; pointer-events: none; } #vs.out .half { animation: vs-out .46s cubic-bezier(.6, 0, .9, .4) both; } #vs.out :is(.seam, .match, .mark) { animation: vs-gone .22s both; }
+}
+@media (prefers-reduced-motion: reduce) { #vs.on { animation: vs-fade .4s both; } #vs.out { animation: vs-gone .3s both; pointer-events: none; } }
+@keyframes vs-in { from { transform: translateX(var(--from)); } }
+@keyframes vs-out { to { transform: translateX(var(--from)); } }
+@keyframes vs-pic { from { transform: translateX(calc(-50% + var(--from) * .4)) scale(1.25); opacity: 0; } to { transform: translateX(-50%); } }
+@keyframes vs-drift { from { transform: translateX(-50%); } to { transform: translateX(-50%) scale(1.06); } }
+@keyframes vs-spin { to { transform: rotate(1turn); } }
+@keyframes vs-seam { from { transform: rotate(var(--lean, 8deg)) scaleY(0); } }
+@keyframes vs-mark { from { transform: translate(-50%, -50%) scale(5); opacity: 0; } }
+@keyframes vs-fade { from { opacity: 0; } }
+@keyframes vs-gone { to { opacity: 0; } }
+@keyframes vs-spark { 0% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(.2); opacity: 0; } }
+@keyframes vs-shake { 0%, 100% { transform: none; } 15% { transform: translate(-10px, 6px); } 35% { transform: translate(8px, -6px); } 55% { transform: translate(-5px, 3px); } 75% { transform: translate(3px, -2px); } }
+/* Taller than wide: one player above the other. */
+@media (max-aspect-ratio: 1/1) {
+  #vs { --slant: 6vh; --lean: 78deg; }
+  #vs .you { --fx: 34%; clip-path: polygon(0 calc(50% + var(--slant)), 100% calc(50% - var(--slant)), 100% 100%, 0 100%); } #vs .foe { --fx: 64%; clip-path: polygon(0 0, 100% 0, 100% calc(50% - var(--slant)), 0 calc(50% + var(--slant))); }
+  #vs .half img { height: 56%; } #vs .foe img { bottom: 45%; } #vs .foe .rays { top: 24%; } #vs .you .rays { top: 74%; }
+  #vs .bar { width: 66%; padding-inline: 34px; } #vs .you .bar { left: 3%; bottom: 9%; } #vs .foe .bar { right: 3%; bottom: auto; top: 28%; } #vs .match { top: auto; bottom: max(1.5%, env(safe-area-inset-bottom)); } #vs .mark { top: 50%; left: 38%; } #vs .sparks { top: 50%; }
+}
+
 /* Touch controls */
 #stick, #swipe { display: none; position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); border-radius: 50%; }
 .touch.playing :is(#stick, #swipe) { display: grid; place-items: center; }
@@ -98,6 +156,8 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
   h1 { font-size: 60px; margin-bottom: 24px; } h2 { font-size: 36px; margin-bottom: 18px; } nav { max-width: none; }
   #board { width: 148px; } #board.sets { width: 172px; } #board .row { height: 36px; grid-template-columns: 20px 1fr 42px; } #board.sets .row { grid-template-columns: 20px 1fr 24px 42px; } #board b { font-size: 22px; }
   #drill { gap: 12px; padding: 8px 12px; } #drill div { min-width: 44px; } #drill b { font-size: 21px; } #drill span { font-size: 13px; }
+  .rungs { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 8px; margin-top: 14px; } .rungs button { display: grid; grid-template-columns: 92px 1fr; margin: 0; } .rungs .pic { height: 100%; min-height: 88px; } .rungs img { height: 118px; } .rungs .who { padding: 5px 12px 6px; } .rungs .who > span { min-height: 0; margin: 0 0 2px; font-size: 13px; line-height: 1.3; } .rungs b { font-size: 23px; }
+  #ladder nav.line { margin-top: 14px; }
   #hint { top: calc(max(18px, env(safe-area-inset-top)) + 90px); width: max-content; max-width: calc(100vw - 40px); font-size: 15px; }
   #call { top: 24%; width: max-content; padding: 10px 20px; } #call strong { font-size: 26px; }
   #coach { width: auto; right: max(78px, calc(env(safe-area-inset-right) + 58px)); padding: 12px 14px; font-size: 15px; } #coach h3 { font-size: 20px; margin: 8px 0 4px; }
@@ -118,5 +178,8 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
   #coach h3 { font-size: 18px; margin: 6px 0 2px; } #coach .foot { margin-top: 6px; } #coachNext { padding: 5px 12px; font-size: 14px; }
   .final b { font-size: 52px; } .final { margin-bottom: 10px; } .stats { margin-bottom: 14px; } #over nav { display: flex; max-width: none; }
   #settings fieldset { margin-bottom: 8px; } #settings .slide { margin-bottom: 6px; row-gap: 2px; } #settings legend, #rival legend { margin-bottom: 4px; } #settings fieldset span, .lengths span { padding: 5px 12px; } .levels button { padding-block: 6px; line-height: 1.3; } #rival nav.line { margin-top: 8px; } #rival .lengths { margin-bottom: 8px; }
+  .rungs { gap: 8px; margin-top: 0; } .rungs button { margin-bottom: calc(var(--i) * 7px); } .rungs .pic { height: 92px; } .rungs img { height: 116px; } .rungs .who { padding: 5px 9px 6px; } .rungs small, .rungs em i { white-space: nowrap; } .rungs .who > span { display: none; } .rungs b { font-size: 22px; } .rungs small { display: block; font-size: 11px; } .rungs em { font-size: 13px; margin-top: 2px; } .rungs em i { font-size: 11px; } .rungs .locked em i { display: none; }
+  #ladder nav.line { margin-top: 8px; } #ladder p { font-size: 15px; } .note { margin: -6px 0 6px; } #vs .bar { padding: 8px 36px 10px; }
   #news { padding: 12px; } #news .card { width: min(620px, 100%); padding: 18px 22px; } #news ul { margin: 10px 0 14px; gap: 8px; }
 }
+@media (max-height: 350px) { .rungs .pic { height: 76px; } #ladder h2 { font-size: 24px; margin-bottom: 0; } }
