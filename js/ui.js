@@ -12,7 +12,7 @@ export class UI {
       b.addEventListener('pointerup', e => { if (e.pointerType === 'touch') { at = e.timeStamp; b.blur(); on(cmd); } });
       b.addEventListener('click', e => { if (e.timeStamp - at > 700) { b.blur(); on(cmd); } });
     };
-    tap($('#pauseBtn'), 'pause'); tap($('#coachNext'), 'coachNext');
+    tap($('#skip'), 'skip'); tap($('#pauseBtn'), 'pause'); tap($('#coachNext'), 'coachNext');
   }
   panel(id) {
     this.shown = id; $('#shade').hidden = !id;
@@ -34,9 +34,11 @@ export class UI {
     $('#swipe').classList.toggle('on', !!t.aim);
   }
   mode(m) { $('#board').hidden = m !== 'match'; $('#drill').hidden = m !== 'practice'; $('#coach').hidden = m !== 'tutorial'; this.call(); this.hint(''); }
+  replay(on) { document.body.classList.toggle('replaying', on); $('#replay').hidden = !on; if (on) { this.call(); this.hint(''); } }
   score(match) {
+    $('#board').classList.toggle('sets', match.best > 1);
     for (const r of document.querySelectorAll('#board .row')) {
-      r.querySelector('b').textContent = match.score[r.dataset.side]; r.classList.toggle('serving', match.server === r.dataset.side && !match.winner);
+      r.querySelector('em').textContent = match.sets[r.dataset.side]; r.querySelector('b').textContent = match.score[r.dataset.side]; r.classList.toggle('serving', match.server === r.dataset.side && !match.winner);
     }
   }
   call(title, sub = '', tone = '', secs = 2.1) {
@@ -55,9 +57,11 @@ export class UI {
   }
   // The level played last stands out.
   level(l) { for (const b of document.querySelectorAll('.levels button')) b.classList.toggle('primary', b.dataset.go === l); }
-  over(win, score, st, level) {
+  over(win, { score, sets, past, stats: st }, level) {
+    const many = past.length > 1, top = many ? sets : score, last = $('.setline');
+    last.hidden = !many; last.textContent = 'Sets: ' + past.map(p => `${p.player} – ${p.ai}`).join(',  ');
     $('#over h2').textContent = win ? `You beat the ${level} rival` : `The ${level} rival wins`;
-    const b = document.querySelectorAll('.final b'); b[0].textContent = score.player; b[1].textContent = score.ai;
+    const b = document.querySelectorAll('.final b'); b[0].textContent = top.player; b[1].textContent = top.ai;
     $('.stats').innerHTML = [['Rallies', st.rallies], ['Longest rally', `${st.longest} hits`], ['Fastest shot', `${Math.round(st.top * 3.6)} km/h`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   }
   bindSettings(settings, changed) {
@@ -71,6 +75,11 @@ export class UI {
     h.value = settings.head; $(`input[name=look][value="${settings.look}"]`).checked = true; eyes();
     h.addEventListener('input', () => { settings.head = +h.value; eyes(); changed('look'); });
     for (const r of document.querySelectorAll('input[name=look]')) r.addEventListener('change', () => { settings.look = r.value; eyes(); changed('look'); });
+    for (const [name, key, of] of [['length', 'length', v => v], ['replay', 'replay', v => v === 'on']]) {
+      for (const r of document.querySelectorAll(`input[name=${name}]`)) {
+        r.checked = of(r.value) === settings[key]; r.addEventListener('change', () => { settings[key] = of(r.value); changed(key); });
+      }
+    }
     for (const r of document.querySelectorAll('input[name=hand]')) r.addEventListener('change', () => { settings.hand = +r.value; changed('hand'); });
   }
   // The popup over the menu. It stays put until the player closes it.

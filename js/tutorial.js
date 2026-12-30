@@ -12,7 +12,7 @@ export class Tutorial {
       { title: 'Serve from the left', text: 'With an odd score you serve from the left side. Swipe up through the ball again.', goal: 1, start: () => g.startDrill('serve', { sx: -1 }), result: r => r.winner === 'player' },
       { title: 'Return the ball', text: `Let the ball bounce once. The ring shows where: stand a step or two behind it, with the ball on your ${across}. Point your racket at the ball and swipe as it arrives.`, goal: 3, start: () => g.startDrill('feed', { type: 'forehand', pace: 0.85 }), result: r => r.winner === 'player' },
       { title: 'Dink', text: 'The kitchen is the lighter zone by the net. You may step in once the ball has bounced there. Use a slow, short swipe to drop it just over the net.', goal: 2, start: () => g.startDrill('feed', { type: 'dink' }), result: r => r.winner === 'player' },
-      { title: 'Rules to remember', text: 'The serve must bounce, and so must the return. After that you may volley.\nNever volley while standing in the kitchen or on its line.\nOnly the server scores. First to 11, win by 2.', goal: 0, start: () => g.startDrill('free') },
+      { title: 'Rules to remember', text: 'The serve must bounce, and so must the return. After that you may volley.\nNever volley while standing in the kitchen or on its line.\nOnly the server scores. A set is first to 11, win by 2.', goal: 0, start: () => g.startDrill('free') },
     ];
   }
   set(n) { if (n === this.n) return; this.n = n; this.show(); if (this.step.goal && n >= this.step.goal && !this.wait) { this.wait = 1.1; this.ui.cheer(); } }

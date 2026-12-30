@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COURT } from '../js/constants.js';
-import { Match, Rally, serveX } from '../js/rules.js';
+import { Match, LENGTHS, Rally, serveX } from '../js/rules.js';
 
 const P = (x, z) => ({ x, y: 0, z });
 const K = COURT.kitchen, L = COURT.halfL, W = COURT.halfW;
@@ -53,4 +53,15 @@ test('first to 11, win by 2', () => {
   assert.equal(m.award('player'), 'point'); assert.equal(m.matchPoint, 'player'); assert.equal(m.winner, null);
   assert.equal(m.award('player'), 'match'); assert.equal(m.winner, 'player');
   const n = new Match('ai'); n.score = { player: 9, ai: 10 }; assert.equal(n.award('ai'), 'match');
+});
+test('a longer match is won by the side with most of the sets', () => {
+  const win = (m, who) => { let o; do o = m.award(who); while (o !== 'set' && o !== 'match'); return o; };
+  const m = new Match('player', 11, LENGTHS.classic);
+  assert.equal(win(m, 'player'), 'set'); assert.deepEqual([m.score, m.sets, m.server], [{ player: 0, ai: 0 }, { player: 1, ai: 0 }, 'ai']);
+  assert.equal(win(m, 'ai'), 'set'); assert.equal(m.server, 'player'); assert.equal(m.winner, null);
+  m.score.player = 10; assert.equal(m.setPoint, 'player'); assert.equal(m.matchPoint, 'player');
+  assert.equal(m.award('player'), 'match'); assert.equal(m.winner, 'player'); assert.equal(m.past.length, 3); assert.equal(m.award('ai'), 'over');
+  const l = new Match('player', 11, LENGTHS.marathon); l.score.player = 10; assert.equal(l.setPoint, 'player'); assert.equal(l.matchPoint, null);
+  win(l, 'player'); win(l, 'player'); assert.equal(l.winner, null); assert.equal(win(l, 'player'), 'match'); assert.deepEqual(l.sets, { player: 3, ai: 0 });
+  assert.equal(win(new Match('player', 11, LENGTHS.blitz), 'ai'), 'match');
 });

@@ -47,8 +47,8 @@ export class Game {
   newStats() { return { rallies: 0, longest: 0, hits: 0, top: 0, balls: 0, good: 0, streak: 0, best: 0 }; }
   setHand(h) { this.hand = h; this.paddle.hand = h; }
 
-  startMatch(first = 'player') {
-    this.mode = 'match'; this.drill = null; this.match = new Match(first); this.stats = this.newStats();
+  startMatch(first = 'player', sets = 1) {
+    this.mode = 'match'; this.drill = null; this.match = new Match(first, 11, sets); this.stats = this.newStats();
     this.beginPoint(true);
   }
   // Practice and tutorial: 'free' (no ball), 'serve', or 'feed' (ball machine).
@@ -160,7 +160,7 @@ export class Game {
     if (this.mode === 'match') {
       st.rallies++; st.longest = Math.max(st.longest, r.hits);
       res.outcome = this.match.award(res.winner);
-      res.score = { ...this.match.score };
+      res.score = { ...(res.outcome === 'set' ? this.match.past.at(-1) : this.match.score) };
     } else {
       st.balls++;
       if (res.winner === 'player') { st.good++; st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0;
@@ -426,7 +426,7 @@ export class Game {
 
   next() {
     if (this.mode === 'match') {
-      if (this.match.winner) { this.phase = 'over'; this.ballOn = false; this.out('matchEnd', { winner: this.match.winner, score: this.match.score, stats: this.stats }); return; }
+      if (this.match.winner) { this.phase = 'over'; this.ballOn = false; this.out('matchEnd', { winner: this.match.winner, score: this.match.score, sets: this.match.sets, past: this.match.past, stats: this.stats }); return; }
       this.beginPoint();
     } else if (this.drill.kind === 'feed') {
       this.phase = 'waitFeed'; this.feedIn = 0.5; this.ballOn = false;
