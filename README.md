@@ -20,6 +20,8 @@ For GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (r
 | Mouse | Moves the paddle, and moving it is the swing |
 | Esc | Pause |
 
+On a phone or tablet without a mouse, one thumb walks with a joystick and the other drags the paddle and swipes. The sides swap with the paddle hand in Settings. It plays in both directions, but sideways shows more of the court.
+
 ## How a swing works
 
 Any quick swipe is a swing. No clicks.
@@ -35,6 +37,7 @@ The game helps with what a flat screen hides: a racket that points near the inco
 
 - `js/physics.js`: ball flight, spin, bounce, net, net cord, swept paddle collision (240 steps per second)
 - `js/paddle.js`: mouse position to paddle position
+- `js/touch.js`: joystick and paddle thumb for touch screens
 - `js/look.js`: where the player's head turns
 - `js/swing.js`: reads the swipe and plans the shot
 - `js/rules.js`: faults, serving and scoring

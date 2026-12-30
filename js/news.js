@@ -1,6 +1,10 @@
 // What players read in the "What's new" popup. For each update that players can notice,
 // add one entry at the top with the next id. The popup shows once per new id.
 export const NEWS = [
+  { id: 5, date: '30 December 2026', items: [
+    ['Play on your phone', 'Walk with a joystick under one thumb. Drag and swipe with the other to move the paddle and swing.'],
+    ['Made to fit', 'Menus and scores now fit a phone. Hold it sideways for the widest view of the court.'],
+  ] },
   { id: 4, date: '30 December 2026', items: [
     ['Aim closer', 'Your racket now has to point closer to the ball before it gets any help.'],
   ] },

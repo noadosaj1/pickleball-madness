@@ -2,13 +2,14 @@ import * as THREE from '../lib/three.module.js';
 import { COURT, PHYS } from './constants.js';
 import { clamp } from './vec.js';
 import { Game } from './game.js';
-import { EYE, fovFor, mouseToPlane } from './paddle.js';
+import { EYE, fovFor, mouseToPlane, planeToMouse } from './paddle.js';
 import { buildWorld } from './world.js';
 import { BallView, Opponent, PlayerView, buildMachine } from './actors.js';
 import { Sound } from './audio.js';
 import { Look } from './look.js';
 import { UI } from './ui.js';
 import { Tutorial } from './tutorial.js';
+import { STICK, Thumbs, rest } from './touch.js';
 import { save, settings } from './settings.js';
 import { NEWS, lastSeen, markSeen, unseen } from './news.js';
 
@@ -34,6 +35,8 @@ let kind = null;                    // 'match' | 'practice' | 'tutorial' while a
 let tutorial = null, practiceOpts = null, settingsFrom = 'menu', lastSpeed = 0, resumeIn = 0;
 const playing = () => kind && !ui.shown;
 const view = { aspect: 1, sens: settings.sens };
+const thumbs = new Thumbs(); thumbs.hand = settings.hand;
+let touch = null;                    // true while playing with fingers, false with mouse and keys
 
 function go(cmd) {
   sound.unlock();
@@ -56,19 +59,19 @@ function toMenu() {
   rival.visible = true; machine.visible = false; me.visible = false; ui.mode(null); ui.panel('menu');
 }
 function begin(k) {
-  kind = k; tutorial = null; lastSpeed = 0; resumeIn = 0; keys.clear(); mouse.jump = true;
+  kind = k; tutorial = null; lastSpeed = 0; resumeIn = 0; letGo(); mouse.jump = true;
   ui.mode(k); ui.panel(null); ballView.clear(); look.reset();
   rival.visible = k === 'match'; me.visible = true;
   if (k === 'match') { game.startMatch('player'); ui.score(game.match); }
   else if (k === 'practice') {
     if (practiceOpts.type === 'serve') game.startDrill('serve', { sx: 1, alternate: true }); else game.startDrill('feed', practiceOpts);
     ui.drill(game.stats, 0);
-  } else { tutorial = new Tutorial(game, { coach: (...a) => ui.coach(...a), cheer: () => { ui.call('Nice', '', 'good', 0.9); sound.chime(true); } }, toMenu); tutorial.next(); }
+  } else { tutorial = new Tutorial(game, touch, { coach: (...a) => ui.coach(...a), cheer: () => { ui.call('Nice', '', 'good', 0.9); sound.chime(true); } }, toMenu); tutorial.next(); }
 }
-function pause() { if (playing()) { ui.panel('paused'); keys.clear(); } }
+function pause() { if (playing()) { ui.panel('paused'); letGo(); } }
 function resume() {
   if (ui.shown !== 'paused') return;
-  ui.panel(null); keys.clear(); mouse.jump = true;
+  ui.panel(null); letGo(); mouse.jump = true;
   if (game.phase === 'rally') { resumeIn = 1; ui.call('Ready', '', '', 0.9); }
 }
 
@@ -90,23 +93,38 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && tutorial) tutorial.next(); }
 });
 addEventListener('keyup', e => { const k = keyOf(e); if (k) keys.delete(k); if (e.key === 'Meta') keys.clear(); });
+function letGo() { keys.clear(); thumbs.reset(); }
+// Whatever was used last decides which controls are shown, so a tablet with a mouse works both ways.
+function useTouch(on) {
+  if (touch === on) return;
+  touch = on; letGo(); mouse.jump = true; ui.controls(touch, settings.hand);
+  if (tutorial) { tutorial.touch = touch; if (tutorial.step) tutorial.relabel(); }
+}
 function onMove(e) {
+  if (e.pointerType === 'touch') { thumbs.drag(e.pointerId, e.clientX, e.clientY); return; }
+  useTouch(false);
   mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2;
 }
 addEventListener('pointermove', onMove);
-addEventListener('pointerdown', e => { sound.unlock(); onMove(e); });
+addEventListener('pointerdown', e => {
+  sound.unlock();
+  if (e.pointerType !== 'touch') { onMove(e); return; }
+  useTouch(true);
+  if (playing() && e.target === canvas) thumbs.down(e.pointerId, e.clientX, e.clientY, innerWidth);
+});
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { sound.unlock(); if (e.pointerType === 'touch') thumbs.up(e.pointerId); });
 // Coming back into the window must not count as one enormous swing.
-document.documentElement.addEventListener('pointerleave', () => { mouse.jump = true; });
-document.documentElement.addEventListener('pointerenter', e => { onMove(e); mouse.jump = true; });
+document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') mouse.jump = true; });
+document.documentElement.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') { onMove(e); mouse.jump = true; } });
 for (const t of ['contextmenu', 'gesturestart', 'dragstart', 'selectstart']) document.addEventListener(t, e => e.preventDefault());
-addEventListener('blur', () => { keys.clear(); pause(); });
+addEventListener('blur', () => { letGo(); pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 ui.bindSettings(settings, what => {
   if (what === 'sens') view.sens = settings.sens;
   if (what === 'volume') sound.setVolume(settings.volume);
   if (what === 'volumeDone') { sound.unlock(); sound.paddle(14, 0, 0, 0, false); }
-  if (what === 'hand') game.setHand(settings.hand);
+  if (what === 'hand') { game.setHand(settings.hand); thumbs.hand = settings.hand; ui.controls(touch, settings.hand); }
   save();
 });
 
@@ -180,12 +198,22 @@ function adapt(ms) {
   if (slow >= 2 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.85); slow = 0; resize(); }
 }
 
+// The paddle moves with the thumb, not to it: the thumb can be anywhere on its side.
+function thumbAim(dt) {
+  const d = thumbs.take(), gain = 1.25;
+  mouse.x += d.x / innerWidth * 2 * gain; mouse.y -= d.y / innerHeight * 2 * gain;
+  const at = rest(mouseToPlane(mouse.x, mouse.y, view), thumbs, dt, game.phase === 'serve' || game.phase === 'setup');
+  const m = planeToMouse(at.x, at.y, view); mouse.x = m.mx; mouse.y = m.my;       // never further than the paddle can go
+}
+
 function simulate(dt) {
+  if (touch) thumbAim(dt);
   const aim = mouseToPlane(mouse.x, mouse.y, view);
   if (mouse.jump) { mouse.jump = false; game.paddle.jump(aim.x, aim.y); from.x = aim.x; from.y = aim.y; }
   if (resumeIn > 0) { resumeIn -= dt; from.x = aim.x; from.y = aim.y; game.paddle.jump(aim.x, aim.y); return; }
   input.move.x = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
   input.move.z = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0);
+  if (touch) { input.move.x = thumbs.move.x; input.move.z = thumbs.move.z; }
   if (tutorial) tutorial.update(dt, input);
   acc = Math.min(acc + dt, 0.07);                         // after a long stall, slow down rather than jump
   const n = Math.floor(acc / PHYS.dt); acc -= n * PHYS.dt;
@@ -204,7 +232,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const ms = now - last; last = now;
   const dt = Math.min(ms / 1000, 0.1); clock += dt;
-  if (playing()) { adapt(ms); simulate(dt); }
+  if (playing()) { adapt(ms); simulate(dt); if (touch) ui.thumbs(thumbs, STICK); }
 
   if (kind || ui.shown === 'over') {
     const p = game.player, b = game.ball;
@@ -238,7 +266,8 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 
+useTouch(matchMedia('(hover: none) and (pointer: coarse)').matches);
 toMenu();
 requestAnimationFrame(t => { last = t; frame(t); ui.booted(); ui.news(unseen(lastSeen())); });
 // Handy for automated browser tests.
-window.pickleball = { game, view, renderer, camera, look, get mouse() { return mouse; } };
+window.pickleball = { game, view, renderer, camera, look, thumbs, get mouse() { return mouse; }, get touch() { return touch; } };
