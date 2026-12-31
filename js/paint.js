@@ -43,5 +43,8 @@ export function drawFace(c, w, h, accent, base, art = 'bands') {
 export function drawShirt(c, w, h, color, trim, pattern) {
   c.fillStyle = color; c.fillRect(0, 0, w, h); c.fillStyle = trim;
   if (pattern === 'stripes') for (let y = 0; y < 5; y++) c.fillRect(0, h * (0.09 + y * 0.2), w, h * 0.075);
+  if (pattern === 'hoops') c.fillRect(0, h * 0.34, w, h * 0.2);
+  if (pattern === 'checks') { const k = h / 8; for (let y = 0; y < 8; y++) for (let x = 0; x * k < w; x++) if ((x + y) % 2) c.fillRect(x * k, y * k, k, k); }
+  if (pattern === 'sash') for (const x of [-w, 0, w]) { c.beginPath(); c.moveTo(x - w * 0.137, 0); c.lineTo(x - w * 0.049, 0); c.lineTo(x + w * 0.215, h); c.lineTo(x + w * 0.078, h); c.fill(); }
   if (pattern === 'twotone') { c.fillRect(0, 0, w, h * 0.4); c.fillRect(0, h * 0.44, w, h * 0.025); }
 }

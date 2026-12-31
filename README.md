@@ -22,9 +22,9 @@ For GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (r
 
 A match is one set (Blitz), best of three (Classic) or best of five (Marathon). Sets go to 11, win by 2. After a winning shot a slow-motion replay plays. Skip it with the button or Space, or turn replays off in Settings.
 
-**Career** is the boss ladder: five rivals in a row, each with their own style. Beating one unlocks the next, and the browser remembers how far you got.
+**Career** is ten bosses in a row, each with their own style. Beating one unlocks the next, and the browser remembers who you beat.
 
-**Customize** is where you choose a shirt, racket and hat. Looks never change how the game plays. Each boss you beat gives you their racket.
+**Customize** is where you choose your shirt, racket, hat, hair, face, shorts, shoes, glasses and wristbands. Looks never change how the game plays. Each boss you beat gives you their racket.
 
 **Play online** connects two devices directly with a five-letter code or a link. There are no accounts, no chat and no strangers. Pausing pauses both sides.
 
@@ -51,11 +51,13 @@ The game helps with what a flat screen hides: a racket that points near the inco
 - `js/rules.js`: faults, serving and scoring
 - `js/replay.js`: remembers the last shot and plays a winner back in slow motion
 - `js/ai.js`: the opponent and its three levels, which swings a paddle through the same physics
-- `js/ladder.js`: the five rivals of the boss ladder: how they play, look and stand
-- `img/`: their pictures for the ladder and the VS screen, drawn by `tools/portraits.html`
+- `js/ladder.js`: the ten bosses of Career: how they play, look and stand
+- `img/`: their pictures for Career and the VS screen, drawn by `tools/portraits.html`
 - `js/duel.js`: keeps a match between two devices in step. No network code
 - `js/online.js`: the connection to a friend, by code (PeerJS)
-- `js/wardrobe.js`: the shirts, rackets and hats, and what unlocks them
+- `js/wardrobe.js`: everything a player can wear, what unlocks it, and the tabs of Customize
+- `js/headwear.js`: hair, hats, glasses and beards
+- `js/studio.js`: the backdrop of Customize
 - `js/paint.js`: draws racket faces and shirt patterns
 - `js/portraits.js`: draws a player's picture for the VS screen
 - `js/game.js`: the simulation, with no browser code

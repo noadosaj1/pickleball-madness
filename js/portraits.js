@@ -15,6 +15,9 @@ export const STANCES = {
   point: { grip: V(-0.36, 1.27, 0.32), u: V(-0.12, 0.95, 0.35), n: V(0.25, -0.3, 1), off: V(0.3, 0.98, 0.06) },
   ready: { grip: V(-0.1, 1.14, 0.34), u: V(-0.45, 1, 0.1), n: V(0.15, 0, 1), off: V(0.06, 1.12, 0.32) },
   arms: { grip: V(-0.02, 1.16, 0.28), u: V(0.75, 0.75, 0.05), n: V(0, 0.05, 1), off: V(-0.1, 1.07, 0.24) },
+  lift: { grip: V(-0.3, 1.1, 0.28), u: V(-0.4, 1, 0.1), n: V(0.2, 0, 1), off: V(0.36, 1.6, 0.12) },
+  hip: { grip: V(-0.3, 1.05, 0.28), u: V(-0.55, 0.9, 0.12), n: V(0.2, 0, 1), off: V(0.24, 0.98, 0.1) },
+  hero: { grip: V(-0.34, 1.4, 0.2), u: V(-0.25, 1, -0.05), n: V(0.2, 0.05, 1), off: V(0.27, 0.93, 0.12) },
   shoulder: { grip: V(-0.27, 1.27, 0.22), u: V(-0.45, 0.9, -0.1), n: V(0.15, 0.05, 1), off: V(0.3, 0.96, 0.03) },
 };
 export function poseOf(s, hand) {
@@ -22,13 +25,12 @@ export function poseOf(s, hand) {
   return { p: add(s.grip, mul(u, k)), u, n, w: mul(x, -hand), v: V(), roll: 0 };      // a left-hander is a mirrored figure with a readable paddle
 }
 
-// wanted: [{ look, stance, color, hand }]. Returns one image address for each.
+// wanted: [{ look, stance, color, hand, big }]. big: seen from below and closer by. Returns one image address for each.
 export function portraits(wanted) {
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.setClearColor(0, 0);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(27, W / H, 0.1, 10);
-  cam.position.set(0.14, 1.2, 2.45); cam.lookAt(0, 1.33, 0);
   scene.add(new THREE.HemisphereLight(0xdfeaff, 0x7d7784, 1.4));
   const key = new THREE.DirectionalLight(0xfff3e2, 3); key.position.set(1.4, 2.6, 2.6); scene.add(key);
   const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(-0.6, 0.2, 3); scene.add(fill);
@@ -36,7 +38,8 @@ export function portraits(wanted) {
   const turn = new THREE.Group(); scene.add(turn);
   const fig = new Opponent(turn);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL.r, 24, 18), new THREE.MeshStandardMaterial({ color: 0xdcf02c, roughness: 0.5 })); scene.add(ball);
-  const out = wanted.map(({ look, stance, color, hand = 1 }) => {
+  const out = wanted.map(({ look, stance, color, hand = 1, big = false }) => {
+    cam.position.set(0.14, big ? 1.02 : 1.2, big ? 2.2 : 2.45); cam.lookAt(0, big ? 1.36 : 1.33, 0);
     const s = STANCES[stance];
     fig.dress(look); turn.scale.x = hand; for (const l of rims) l.color.set(color).lerp(new THREE.Color(0xffffff), 0.35);
     const me = { x: 0, z: 0, vx: 0, vz: 0, pose: poseOf(s, hand) }; fig.off.copy(s.off);
