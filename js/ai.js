@@ -9,7 +9,8 @@ import { inCourt } from './rules.js';
 // speed: metres per second on foot. react: seconds before it moves. error: size of its
 // misjudgements. miss, spray: chance of a clean miss and of a wild shot. aim: where it
 // likes to hit, seen from where the player stands. Optional: pace of its drives, lift over the
-// net, how often it plays a dink at the net, a drop from anywhere or a lob, how soon it rushes the net.
+// net, how often it plays a dink at the net, a drop from anywhere or a lob, how soon it rushes the net,
+// sky: how much higher its lobs go, hold: how much shorter it aims, as very hard shots carry, and mix: a new kind of shot every time.
 export const LEVELS = {
   easy: { speed: 2.5, react: 0.28, error: 1.2, miss: 0.08, spray: 0.34, wild: 2.8, aim: 'near' },
   medium: { speed: 3.3, react: 0.2, error: 1, miss: 0.03, spray: 0.16, wild: 2.5, aim: 'anywhere' },
@@ -25,7 +26,7 @@ export class AI {
     this.x = 0; this.z = -6.9; this.vx = 0; this.vz = 0;
     this.goal = { x: 0, z: -6.9 };
     this.time = 0; this.plan = null; this.swing = null; this.react = 0; this.think = 0;
-    this.approach = false; this.serving = null;
+    this.approach = false; this.serving = null; this.trick = 0;
     this.pose = this.prev = this.readyPose();
   }
 
@@ -78,15 +79,21 @@ export class AI {
   }
 
   chooseShot(plan, foe) {
-    const r = this.rng, p = plan.ball.p, { dink = 0.4, drop = 0, lob = 0, pace = 7.8, lift = 1 } = this.level;
+    const r = this.rng, p = plan.ball.p; let { dink = 0.4, drop = 0, lob = 0, sky = 0, pace = 7.8, lift = 1, hold = 0 } = this.level;
     let tx, tz, margin, Tmin;
+    if (this.level.mix) {                                    // slow, hard, short or high, but never the last one again
+      let k = Math.floor(r() * 3); if (k >= this.trick) k++; this.trick = k;
+      [pace, lift, drop, lob] = [[6.6, 1, 0, 0], [10.8, 0.65, 0, 0], [7.8, 1, 1, 0], [7.8, 1, 0, 1]][k]; dink = 0;
+    }
     if ((p.z > -3.4 && r() < dink) || (drop && r() < drop)) {                            // soft shot at the net
       tx = clamp(p.x * 0.5 + (r() - 0.5) * 2, -2.2, 2.2); tz = 1.2 + r() * 0.7; margin = 0.2 + r() * 0.2; Tmin = 0.65;
     } else {
-      tx = (r() - 0.5) * 2.8 + foe.x * 0.25; tz = 3.7 + r() * 1.7;
+      tx = (r() - 0.5) * 2.8 + foe.x * 0.25; tz = 3.7 + r() * 1.7 - hold;
       if (this.level.aim === 'near') tx = clamp(foe.x + (r() - 0.5) * 1.8, -2.4, 2.4);
-      else if (this.level.aim === 'away' && r() < 0.7) tx = (foe.x > 0 ? -1 : 1) * (0.9 + r() * 1.3); margin = (0.55 + r() * 0.6) * lift; Tmin = (tz - p.z) / pace;
-      if (lob && r() < lob) { margin = 2 + r(); tz = 4.6 + r() * 1.2; }
+      else if (this.level.aim === 'away' && r() < 0.7) tx = (foe.x > 0 ? -1 : 1) * (0.9 + r() * 1.3);
+      else if (this.level.aim === 'lines') { tx = (r() < 0.65 === foe.x > 0 ? -1 : 1) * (1.6 + r() * 0.6); tz = 4.6 + r() * 0.8; }
+      margin = (0.55 + r() * 0.6) * lift; Tmin = (tz - p.z) / pace;
+      if (lob && r() < lob) { margin = 2 + sky + r(); tz = 4.6 + r() * 1.2; }
     }
     const { v } = solveShotOver(p, tx, tz, margin, Tmin);
     return this.disturb(v, 0.045 * this.wild, 0.045 * this.wild, 0.03 * this.wild);

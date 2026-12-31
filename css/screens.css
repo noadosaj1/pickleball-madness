@@ -1,0 +1,66 @@
+/* The two screens that fill the window: Career and Customize. */
+#shade:is([data-panel=ladder], [data-panel=locker]) { padding: 0; overflow: hidden; background: none; }
+.full { position: absolute; inset: 0; width: auto; margin: 0; overflow: hidden; --t: max(16px, env(safe-area-inset-top)); --b: env(safe-area-inset-bottom, 0px); --l: max(20px, env(safe-area-inset-left)); --r: max(20px, env(safe-area-inset-right)); }
+.full button { padding: 0; border: 0; background: none; } .full h2, .full h3 { margin: 0; }
+.full .top { position: absolute; left: var(--l); right: var(--r); top: var(--t); display: flex; align-items: center; gap: 12px; } .full .top h2 { flex: 1; font: 800 30px/1 var(--tight); } .full .top p { font-weight: 600; }
+.full .round { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: rgba(7, 13, 24, .72); } .full .round:hover { background: #070d18; }
+
+/* Career */
+#ladder { background: #070d18; }
+#ladder .bg { position: absolute; inset: 0; background: var(--c); transition: background-color .35s; }
+#ladder .rays { position: absolute; left: 50%; top: 32%; width: 300vmax; height: 300vmax; margin: -150vmax; background: repeating-conic-gradient(rgba(255, 255, 255, .1) 0 4deg, transparent 4deg 11deg, rgba(0, 0, 0, .13) 11deg 15deg, transparent 15deg 20deg); animation: rays 80s linear infinite; }
+#ladder .fade { position: absolute; inset: 0; background: linear-gradient(rgba(7, 13, 24, .35), rgba(7, 13, 24, 0) 16% 34%, rgba(7, 13, 24, .94) 58%); }
+#ladder .name { position: absolute; left: 0; right: 0; top: 9%; text-align: center; font: italic 900 34vw/.8 var(--tight); letter-spacing: -.04em; text-transform: uppercase; white-space: nowrap; color: rgba(255, 255, 255, .94); } #ladder .name.long { top: 10.5%; font-size: 27vw; }
+#ladder .boss { position: absolute; left: 50%; top: 15%; height: 42%; transform: translateX(-50%); filter: drop-shadow(0 0 26px rgba(0, 0, 0, .5)); }
+#ladder.shut .boss { filter: brightness(0) drop-shadow(0 0 22px rgba(255, 255, 255, .3)); } #ladder.shut .name { color: rgba(255, 255, 255, .28); }
+#ladder .stamp { position: absolute; left: 50%; top: 41%; transform: translateX(-50%) rotate(-9deg); padding: 4px 20px 6px; border: 5px solid var(--ball); border-radius: 10px; font: italic 900 42px/1 var(--tight); text-transform: uppercase; color: var(--ball); background: rgba(7, 13, 24, .82); }
+#ladder .info { position: absolute; left: var(--l); right: var(--r); bottom: calc(124px + var(--b)); display: flex; flex-direction: column; gap: 12px; font-size: 16px; line-height: 1.35; } #ladder h3 { font: 800 34px/1 var(--tight); } #ladder .blurb { margin-top: 4px; color: #d9e3e8; }
+#ladder .steps { position: absolute; top: -14px; right: 0; display: flex; gap: 8px; }
+.power { display: grid; gap: 7px; } .power div { display: grid; grid-template-columns: 74px 1fr; align-items: center; font-size: 15px; font-weight: 600; } .power dd { display: flex; gap: 5px; margin: 0; } .power i { flex: 1; height: 10px; border-radius: 3px; transform: skewX(-18deg); background: rgba(255, 255, 255, .18); } .power .on { background: var(--ball); } .shut .power .on { background: #8fa0ac; }
+#ladder .row { display: flex; align-items: stretch; gap: 12px; } .prize { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; font-size: 14px; line-height: 1.25; } .prize img { flex: none; width: 46px; border-radius: 10px; transform: rotate(-8deg); box-shadow: 0 0 0 2px rgba(255, 255, 255, .35); } .prize b { display: block; font-size: 16px; } .prize span { color: #c6d3da; }
+#ladder .go { flex: none; min-width: 148px; min-height: 64px; padding: 0 22px; border-radius: 10px; transform: skewX(-8deg); background: var(--ball); color: var(--ink); font: italic 900 34px/1 var(--tight); } #ladder .go:not(:disabled):hover { background: #ecfb5a; } .go span { text-transform: uppercase; } .go small { display: block; font: 600 13px/1.2 var(--face); } #ladder .go:disabled { cursor: default; background: #22313f; color: #c6d3da; font-size: 24px; }
+.road { position: absolute; left: 0; right: 0; bottom: calc(12px + var(--b)); display: flex; gap: 10px; padding: 10px var(--r) 0 var(--l); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; } .road::-webkit-scrollbar { display: none; }
+.road button { position: relative; flex: none; width: 66px; display: grid; justify-items: center; gap: 4px; font-size: 13px; line-height: 1.35; font-weight: 600; } .road button:not(:last-child)::before { content: ""; position: absolute; left: 66px; top: 35px; width: 10px; height: 6px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .45) 0 9px, transparent 9px 16px); }
+.road .face { position: relative; width: min(66px, 100%); height: 72px; overflow: hidden; border: 3px solid rgba(255, 255, 255, .35); border-radius: 12px; background: var(--c); transform: skewX(-6deg); transition: transform .15s; } .road img { position: absolute; left: 50%; top: 7px; height: 86px; transform: translateX(-50%); } .road .locked img { filter: brightness(0); opacity: .55; } .road button:hover .face { border-color: #fff; }
+.road [aria-current=true] { color: var(--ball); } .road [aria-current=true] .face, .road [aria-current=true]:hover .face { border-color: var(--ball); transform: skewX(-6deg) translateY(-7px) scale(1.06); }
+.road .tick { position: absolute; left: calc(50% + min(33px, 50%) - 14px); top: -9px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--ball); color: var(--ink); }
+#ladder .boss { animation: boss0 .45s cubic-bezier(.15, .9, .25, 1); } #ladder[data-turn="1"] .boss { animation-name: boss1; } #ladder .name { animation: name0 .4s cubic-bezier(.15, .9, .25, 1); } #ladder[data-turn="1"] .name { animation-name: name1; }
+@keyframes boss0 { from { transform: translateX(10%) scale(1.15); opacity: 0; } } @keyframes boss1 { from { transform: translateX(10%) scale(1.15); opacity: 0; } } @keyframes name0 { from { transform: translateX(-40%); opacity: 0; } } @keyframes name1 { from { transform: translateX(-40%); opacity: 0; } } @keyframes rays { to { transform: rotate(1turn); } }
+
+/* Customize */
+#shade[data-panel=locker] { cursor: grab; } #shade[data-panel=locker]:active { cursor: grabbing; }
+#dice { min-height: 48px; padding: 0 16px; border-radius: 12px; white-space: nowrap; font-size: 15px; font-weight: 700; background: var(--ball); color: var(--ink); } #dice:hover, .sheet .done:hover { background: #ecfb5a; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; height: calc(404px + var(--b)); padding-bottom: var(--b); display: flex; flex-direction: column; cursor: auto; background: rgba(8, 18, 32, .95); border-top: 1px solid var(--line); }
+.tabs { flex: none; display: flex; padding: 0 12px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; border-bottom: 1px solid var(--line); } .tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; min-height: 50px; padding: 0 13px; font: 700 19px/1 var(--tight); color: #b9c7d0; border-bottom: 3px solid transparent; } .tabs button:hover { color: #fff; } .tabs [aria-selected=true], .tabs [aria-selected=true]:hover { color: var(--ball); border-color: var(--ball); }
+.sheet .body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding: 12px 20px 6px; display: flex; flex-direction: column; gap: 12px; } .sheet h3 { font: 600 15px/1.35 var(--face); margin-bottom: 7px; }
+.pick { display: grid; gap: 8px; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } .three { --n: 3; } .four { --n: 4; } .five, .rackets { --n: 5; } .dots { --n: 6; } .dots.eight { --n: 8; }
+.pick button { min-height: 44px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 10px; background: #13293b; font-size: 14px; line-height: 1.15; font-weight: 600; } .pick button:not(:disabled):hover { border-color: rgba(255, 255, 255, .6); } .pick [aria-pressed=true], .pick [aria-pressed=true]:hover { border-color: var(--ball) !important; color: var(--ball); box-shadow: inset 0 0 0 1px var(--ball); }
+.pick small { display: block; font-size: 12px; font-weight: 500; color: #b9c7d0; } .pick :disabled { cursor: default; } .pick :disabled img { opacity: .4; }
+.dots button { border: 2px solid rgba(255, 255, 255, .28); } .dots [aria-pressed=true] { box-shadow: inset 0 0 0 3px #081220; border-width: 3px; }
+.rackets button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 2px; font-size: 13px; } .rackets img { width: 40px; border-radius: 9px; }
+.sheet .done { flex: none; min-height: 52px; margin: 8px 20px 16px; border-radius: 10px; background: var(--ball); color: var(--ink); font: italic 900 28px/1 var(--tight); text-transform: uppercase; }
+
+@media (max-width: 699px) {
+  .full .top h2 { font-size: 27px; }
+}
+@media (max-width: 699px) and (max-height: 720px) {
+  .power { display: none; } #ladder .fade { background: linear-gradient(rgba(7, 13, 24, .35), rgba(7, 13, 24, 0) 16% 40%, rgba(7, 13, 24, .94) 66%); } #ladder .boss { height: 48%; }
+  .sheet { height: calc(320px + var(--b)); }
+}
+@media (min-width: 700px) {
+  .full { --l: max(5vw, env(safe-area-inset-left)); --r: max(5vw, env(safe-area-inset-right)); } .full .top { top: max(24px, env(safe-area-inset-top)); } .full .top h2 { font-size: 38px; }
+  #ladder .fade { background: linear-gradient(90deg, rgba(7, 13, 24, .86), rgba(7, 13, 24, .5) 40%, rgba(7, 13, 24, 0) 60%), linear-gradient(rgba(7, 13, 24, 0) 66%, rgba(7, 13, 24, .9) 90%); } #ladder .rays { left: 69%; top: 40%; }
+  #ladder .name, #ladder .name.long { left: 42%; top: 12%; font-size: min(20vw, 40vh); } #ladder .name.long { font-size: min(16vw, 34vh); } #ladder .boss { left: 69%; top: auto; bottom: 21%; height: 66%; } #ladder .stamp { left: 69%; top: 60%; font-size: 54px; }
+  #ladder .info { right: auto; width: min(40vw, 470px); bottom: calc(178px + var(--b)); gap: 20px; } #ladder h3 { font-size: min(46px, calc((40vw - 112px) / 7.6)); } .prize img { width: 58px; }
+  .road { bottom: calc(22px + var(--b)); gap: 0; justify-content: space-between; } .road button { width: 86px; font-size: 15px; } .road .face { width: 86px; height: 86px; } .road img { height: 104px; } .road .tick { left: calc(50% + 28px); } .road button:not(:last-child)::before { left: 86px; top: 42px; width: calc((90vw - 860px) / 9); }
+  .sheet { right: auto; top: 0; height: auto; width: min(50vw, 560px); padding: 88px 0 calc(6px + var(--b)) max(2vw, env(safe-area-inset-left)); border: 0; background: linear-gradient(90deg, rgba(8, 18, 32, .96) 80%, rgba(8, 18, 32, .75)); } #locker .top { left: calc(max(2vw, env(safe-area-inset-left)) + 20px); } .rackets img { width: 48px; }
+}
+@media (min-width: 700px) and (max-width: 1020px) { .road button { width: 7.6vw; } .road .face { width: min(86px, 100%); height: 66px; } .road img { height: 84px; } .road button:not(:last-child)::before { display: none; } }
+@media (max-height: 480px) {
+  .full .top { top: max(10px, env(safe-area-inset-top)); } .full .top h2 { font-size: 26px; } .full .round, #dice { min-height: 44px; height: 44px; }
+  #ladder .info { bottom: calc(86px + var(--b)); width: 44vw; gap: 7px; } #ladder h3 { font-size: 28px; } #ladder .blurb { font-size: 14px; } .power { gap: 4px; } .power div { font-size: 13px; } .power i { height: 7px; } #ladder .go { min-width: 126px; min-height: 50px; font-size: 26px; } .prize { font-size: 12px; } .prize img { width: 34px; border-radius: 7px; } .prize b { font-size: 14px; }
+  .road { bottom: calc(8px + var(--b)); padding-top: 6px; } .road button { font-size: 12px; gap: 1px; } .road .face { height: 46px; width: min(74px, 100%); } .road img { height: 62px; top: 2px; } .road .tick { width: 20px; height: 20px; } #ladder .boss { bottom: 19%; height: 70%; } #ladder .stamp { top: 58%; font-size: 34px; }
+  .sheet { padding-top: 62px; } .tabs button { min-height: 44px; padding: 0 10px; font-size: 17px; } .sheet .body { padding: 10px 20px 4px; gap: 10px; } .sheet h3 { margin-bottom: 5px; } .sheet .done { min-height: 44px; margin: 6px 20px 8px; font-size: 22px; } .dots button { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) { #ladder .rays, #ladder .boss, #ladder .name { animation: none !important; } }

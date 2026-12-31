@@ -68,36 +68,54 @@ export class UI {
   waiting(name) { $('#waiting h2').textContent = `${name} paused`; }
   // On the end screen of a match with a friend.
   rematch(label, note, off) { const b = $('#over .primary'); b.textContent = label; b.disabled = off; const n = $('#over .note'); n.hidden = !note; n.textContent = note || ''; }
-  // Your player. lists: { shirt: [{ id, name, css }], pattern, racket: [{ id, name, src, lock }], hat }.
-  locker(lists, outfit, pick) {
-    const p = $('#locker'), rail = p.querySelector('.rail');
-    this.tab ||= 'shirt';
-    const item = (k, o) => `<button type="button" class="${k}" data-kind="${k}" data-id="${o.id}" aria-pressed="${outfit[k] === o.id}" ${o.lock ? 'disabled' : ''}>${o.css ? `<i style="background:${o.css}"></i>` : ''}${o.src ? `<img src="${o.src}" alt="">` : ''}<span>${o.name}</span>${o.lock ? `<small>Beat ${o.lock}</small>` : ''}</button>`;
-    const group = k => `<div class="pick ${k}s">${lists[k].map(o => item(k, o)).join('')}</div>`;
+  // Customize. tabs: see TABS in wardrobe.js. list(part) gives what there is, worn() the outfit, and put(outfit) changes it.
+  locker(tabs, list, worn, put, random) {
+    const p = $('#locker'), body = p.querySelector('.body'), bar = p.querySelector('.tabs'); this.tab ||= Object.keys(tabs)[0];
+    const item = (part, kind, o, on) => {
+      const dot = kind.startsWith('dots'), at = `data-part="${part}" data-id="${o.id}" aria-pressed="${on}" ${o.lock ? 'disabled' : ''}`;
+      return dot ? `<button type="button" ${at} aria-label="${o.name}" style="background:${o.css}"></button>` : `<button type="button" ${at}>${o.src ? `<img src="${o.src}" alt="">` : ''}<span>${o.name}</span>${o.lock ? `<small>Beat ${o.lock}</small>` : ''}</button>`;
+    };
     const draw = () => {
-      for (const b of p.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === this.tab);
-      rail.innerHTML = this.tab === 'shirt' ? group('shirt') + group('pattern') : group(this.tab); rail.scrollTop = 0;
+      const o = worn(), y = body.scrollTop;
+      bar.innerHTML = Object.keys(tabs).map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === this.tab}">${t}</button>`).join('');
+      body.innerHTML = tabs[this.tab].filter(([, , , when]) => !when || when(o)).map(([part, title, kind]) => `<div role="group" aria-label="${title}"><h3>${title}</h3><div class="pick ${kind}">${list(part).map(c => item(part, kind, c, c.id === o[part])).join('')}</div></div>`).join('');
+      body.scrollTop = y;
     };
-    p.querySelector('.tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) { this.tab = t.dataset.tab; draw(); } };
-    rail.onclick = e => {
-      const b = e.target.closest('[data-kind]'); if (!b) return;
-      outfit[b.dataset.kind] = b.dataset.id; pick(outfit);
-      for (const o of rail.querySelectorAll(`[data-kind=${b.dataset.kind}]`)) o.setAttribute('aria-pressed', o === b);
-    };
+    const again = (e, at) => { const keep = e.detail === 0, x = bar.scrollLeft; draw(); bar.scrollLeft = x; const b = p.querySelector(at); if (keep) b.focus(); return b; };     // redrawn, with the keyboard where it was
+    bar.onclick = e => { const t = e.target.closest('[data-tab]'); if (!t) return; this.tab = t.dataset.tab; body.scrollTop = 0; again(e, `[data-tab="${this.tab}"]`).scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+    body.onclick = e => { const b = e.target.closest('[data-part]'); if (!b) return; const { part, id } = b.dataset; put({ ...worn(), [part]: id }); again(e, `[data-part=${part}][data-id=${id}]`); };
+    $('#dice').onclick = () => { put(random()); draw(); };
     draw();
+  }
+  // The part of the screen next to the choices, where the player stands.
+  stage() {
+    const s = $('#locker .sheet').getBoundingClientRect(), top = $('#locker .top').getBoundingClientRect().bottom, wide = s.top < 5;
+    return wide ? { x: s.right, y: innerHeight * 0.04, w: innerWidth - s.right, h: innerHeight * 0.92 } : { x: 0, y: top + 4, w: innerWidth, h: s.top - top - 14 };
   }
   // Names on the scoreboard and on the end screen.
   foe(name) { for (const e of document.querySelectorAll('.foe-name')) e.textContent = name; }
-  climb(n, of) { $('#climb').textContent = n >= of ? 'You beat every boss' : `Climb the boss ladder. ${n} of ${of} beaten`; }
-  // The ladder: beaten rivals, the one to play now, and the ones still locked.
-  ladder(rivals, beaten, pics) {
-    $('#ladder p').textContent = beaten >= rivals.length ? 'You beat them all. Play anyone again.' : 'Beat a rival to unlock the next one.';
-    $('.rungs').innerHTML = rivals.map((r, i) => {
-      const state = i < beaten ? 'beaten' : i === beaten ? 'now' : 'locked';
-      return `<button type="button" class="${state}" data-go="boss${i}" style="--c:${r.color};--i:${i}" ${state === 'locked' ? 'disabled' : ''}>
-        <span class="pic"><img src="${pics[i]}" alt=""></span><span class="who"><small>${i + 1}. ${r.title}</small><b>${r.name}</b>
-        <span>${state === 'locked' ? `Beat ${rivals[i - 1].name} first` : r.style}</span><em>${{ beaten: 'Beaten', now: 'Play', locked: 'Locked' }[state]}<i>${r.sets > 1 ? `Best of ${r.sets}` : '1 set'}</i></em></span></button>`;
+  climb(n, of) { $('#climb').textContent = n >= of ? 'You beat every boss' : `Ten bosses in a row. ${n} of ${of} beaten`; }
+  // Career. bosses: RIVALS, each with its pic, prize and whether it is beaten. next: the one to play now. face(boss) draws a racket.
+  ladder(bosses, next, face) {
+    this.bosses = bosses; this.next = next; this.face = face; this.at = Math.min(next, bosses.length - 1); const n = bosses.filter(b => b.beaten).length;
+    $('#ladder .top p').textContent = `${n} of ${bosses.length} beaten`;
+    $('.road').innerHTML = bosses.map((b, i) => {
+      const locked = !b.beaten && i !== next;
+      return `<button type="button" class="${locked ? 'locked' : ''}" data-at="${i}" aria-label="${b.name}, ${b.beaten ? 'beaten' : locked ? 'locked' : 'next'}"><span class="face" style="--c:${locked ? '#24323f' : b.color}"><img src="${b.pic}" alt=""></span><span>${b.name}</span>${b.beaten ? '<i class="tick"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4 10-11"/></svg></i>' : ''}</button>`;
     }).join('');
+    $('.road').onclick = e => { const b = e.target.closest('[data-at]'); if (b) { this.at = +b.dataset.at; this.boss(); } };
+    for (const b of document.querySelectorAll('#ladder [data-step]')) b.onclick = () => this.boss(+b.dataset.step);
+  }
+  // Shows the chosen boss, or the one before or after.
+  boss(step = 0) {
+    const l = $('#ladder'), q = s => l.querySelector(s), n = this.bosses.length, i = this.at = (this.at + step + n) % n, b = this.bosses[i], locked = !b.beaten && i !== this.next;
+    l.classList.toggle('shut', locked); l.style.setProperty('--c', locked ? '#1b2a38' : b.color); l.dataset.turn = 1 - (l.dataset.turn || 0);
+    const name = q('.name'); name.textContent = b.name; name.classList.toggle('long', b.name.length > 3); const img = q('.boss'); img.src = b.pic; img.alt = b.name; q('.stamp').hidden = !b.beaten;
+    q('h3').textContent = b.title; q('.blurb').textContent = b.style; q('.prize img').src = this.face(b); q('.prize span').textContent = b.beaten ? 'You won' : 'Win'; q('.prize b').textContent = b.prize;
+    q('.power').innerHTML = ['Power', 'Speed', 'Control'].map((k, j) => `<div><dt>${k}</dt><dd aria-label="${b.stats[j]} out of 5">${[1, 2, 3, 4, 5].map(x => `<i class="${x <= b.stats[j] ? 'on' : ''}"></i>`).join('')}</dd></div>`).join('');
+    const go = q('.go'); go.disabled = locked; go.dataset.go = `boss${i}`; go.firstElementChild.textContent = locked ? 'Locked' : b.beaten ? 'Again' : 'Fight'; go.lastElementChild.textContent = locked ? `Beat ${this.bosses[i - 1].name} first` : b.sets > 1 ? `Best of ${b.sets}` : '1 set';
+    const road = q('.road'); [...road.children].forEach((s, j) => s.setAttribute('aria-current', j === i)); const s = road.children[i];
+    road.scrollTo({ left: s.offsetLeft - (road.clientWidth - s.offsetWidth) / 2, behavior: step && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
   }
   // Two players meet: { you, foe: { name, tag, line, pic, color }, match }. Fits any two, online ones too.
   // Calls back on impact and once when it starts to leave; vsEnd() ends it early.

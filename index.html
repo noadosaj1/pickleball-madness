@@ -10,6 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23dcf02c'/%3E%3Cg fill='%23556010'%3E%3Ccircle cx='16' cy='8' r='2.2'/%3E%3Ccircle cx='9' cy='13' r='2.2'/%3E%3Ccircle cx='23' cy='13' r='2.2'/%3E%3Ccircle cx='16' cy='17' r='2.2'/%3E%3Ccircle cx='10' cy='22' r='2.2'/%3E%3Ccircle cx='22' cy='22' r='2.2'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="modulepreload" href="./lib/three.core.js">
 <link rel="stylesheet" href="./css/style.css">
+<link rel="stylesheet" href="./css/screens.css">
 </head>
 <body>
 <canvas id="view" aria-label="Pickleball court"></canvas>
@@ -91,10 +92,16 @@
     <nav class="line"><button type="button" data-go="back">Back</button></nav>
   </section>
 
-  <section id="ladder" class="panel" hidden>
-    <h2>Career</h2><p></p>
-    <div class="rungs"></div>
-    <nav class="line"><button type="button" data-go="back">Back</button></nav>
+  <section id="ladder" class="panel full" hidden>
+    <div class="bg"><i class="rays"></i></div><div class="name" aria-hidden="true"></div><img class="boss" alt=""><div class="fade"></div><div class="stamp" hidden>Beaten</div>
+    <div class="top"><button type="button" class="round" data-go="back" aria-label="Back"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg></button><h2>Career</h2><p></p></div>
+    <div class="info">
+      <div class="steps"><button type="button" class="round" data-step="-1" aria-label="Boss before"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="round" data-step="1" aria-label="Next boss"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></button></div>
+      <div role="status"><h3></h3><p class="blurb"></p></div>
+      <dl class="power"></dl>
+      <div class="row"><div class="prize"><img alt=""><div><span></span><b></b></div></div><button type="button" class="go"><span></span><small></small></button></div>
+    </div>
+    <div class="road"></div>
   </section>
 
   <section id="practice" class="panel" hidden>
@@ -149,11 +156,9 @@
     </nav>
   </section>
 
-  <section id="locker" class="panel" hidden>
-    <h2>Customize</h2>
-    <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="shirt">Shirt</button><button type="button" role="tab" data-tab="racket">Racket</button><button type="button" role="tab" data-tab="hat">Hat</button></div>
-    <div class="rail"></div>
-    <nav class="line"><button type="button" class="primary" data-go="lockerDone">Done</button></nav>
+  <section id="locker" class="panel full" hidden>
+    <div class="sheet"><div class="tabs" role="tablist"></div><div class="body"></div><button type="button" class="done" data-go="lockerDone">Done</button></div>
+    <div class="top"><button type="button" class="round" data-go="lockerDone" aria-label="Back"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg></button><h2>Customize</h2><button type="button" id="dice">Surprise me</button></div>
   </section>
 
   <section id="friend" class="panel" hidden>
