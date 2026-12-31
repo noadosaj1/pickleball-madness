@@ -45,7 +45,7 @@ export function buildPaddle(accent = '#d8ef3b', base = '#16191d', art = 'bands')
   return g;
 }
 
-function scrap(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } }); }
+export function scrap(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); for (const t of [m.material || []].flat()) { if (t.map) t.map.dispose(); t.dispose(); } }); }
 
 const _x = new V3(), _y = new V3(), _z = new V3();
 export function applyPose(obj, pose) {

@@ -1,6 +1,10 @@
 // What players read in the "What's new" popup. For each update that players can notice,
 // add one entry at the top with the next id. The popup shows once per new id.
 export const NEWS = [
+  { id: 16, date: '31 December 2026', items: [
+    ['Padel matches', 'Play singles, or doubles with a teammate, on the glass court. Four levels, with 15, 30, 40 scoring.'],
+    ['Two sports under Play', 'Tap Play, then choose Pickleball or Padel.'],
+  ] },
   { id: 15, date: '31 December 2026', items: [
     ['Padel test court', 'A first try at a new sport. Let the ball come off the glass, then hit it back. Find it under Play.'],
   ] },

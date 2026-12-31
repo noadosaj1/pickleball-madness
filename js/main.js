@@ -53,12 +53,12 @@ const view = { aspect: 1, sens: settings.sens };
 const thumbs = new Thumbs(); thumbs.hand = settings.hand;
 let touch = null;                    // true while playing with fingers, false with mouse and keys
 
-const UP = { play: 'menu', ai: 'play', learn: 'play', friend: 'play', rival: 'ai', ladder: 'ai', practice: 'learn' };   // where Back leads
+const UP = { play: 'menu', pickle: 'play', ai: 'pickle', learn: 'pickle', friend: 'pickle', rival: 'ai', ladder: 'ai', practice: 'learn' };   // where Back leads
 
 function go(cmd) {
   sound.unlock();
   if (cmd === 'match') { if (duel) rematch(); else if (foe === null) begin('match'); else meet(foe); }
-  else if (cmd === 'play' || cmd === 'learn') { if (ui.shown === 'friend') toMenu(); ui.panel(cmd); }
+  else if (cmd === 'play' || cmd === 'pickle' || cmd === 'learn') { if (ui.shown === 'friend') toMenu(); ui.panel(cmd); }
   else if (cmd === 'ai') { ui.climb(settings.beaten.length, RIVALS.length); ui.panel('ai'); }
   else if (cmd === 'locker') openLocker();
   else if (cmd === 'lockerDone') { drawMe(); toMenu(); }
@@ -508,6 +508,8 @@ if (fullCode(invite)) {
   history.replaceState(null, '', location.pathname + location.search); openFriend(); ui.friend('setup', 'Your friend is waiting. Check your name, then tap Join.', '', true);
   document.getElementById('joinCode').value = invite;
 }
-requestAnimationFrame(t => { last = t; frame(t); ui.booted(); if (!fullCode(invite)) ui.news(unseen(lastSeen())); });
+// Back from the padel court.
+const fromPadel = location.hash === '#play'; if (fromPadel) { history.replaceState(null, '', location.pathname + location.search); ui.panel('play'); }
+requestAnimationFrame(t => { last = t; frame(t); ui.booted(); if (!fullCode(invite) && !fromPadel) ui.news(unseen(lastSeen())); });
 // Handy for automated browser tests.
 window.pickleball = { game, ui, view, renderer, camera, look, thumbs, tape, get replay() { return replay; }, begin, get foe() { return foe; }, get link() { return link; }, get duel() { return duel; }, get mouse() { return mouse; }, get touch() { return touch; } };

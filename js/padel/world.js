@@ -1,11 +1,11 @@
 // The padel court, the racket with its holes, and the ball machine. All generated, nothing to download.
 import * as THREE from '../../lib/three.module.js';
-import { BALL, COURT, NET, RACKET, netHeight } from './court.js';
+import { BALL, COURT, NET, RACKET, WIDTH } from './court.js';
 import { canvasTex } from '../world.js';
 import { mulberry } from '../vec.js';
 
 const std = (color, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
-const { halfW: W, halfL: H, service: S, line: L } = COURT;
+const { halfL: H, service: S, line: L } = COURT;
 
 export function buildWorld(renderer) {
   const scene = new THREE.Scene(), rng = mulberry(7);
@@ -22,21 +22,11 @@ export function buildWorld(renderer) {
   { const e = new THREE.Scene(); e.add(sky); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(e, 0.02, 0.1, 300).texture; scene.environmentIntensity = 0.7; pm.dispose(); }
   scene.add(sky);
   const sun = new THREE.DirectionalLight(0xffeed2, 2.7); sun.position.set(-13, 24, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -13, near: 5, far: 55 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 13, bottom: -13, near: 5, far: 55 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
 
-  flat(260, 260, std(0x587548, 1), 0, -0.06, 0); flat(W * 2 + 5, H * 2 + 5, std(0xa7a49b, 0.95), 0, -0.02, 0);
-  // Blue turf: short fibres with sand brushed into it, thicker near the walls
-  const PX = 80, turf = canvasTex(W * 2 * PX, H * 2 * PX, (g, w, h) => {
-    g.fillStyle = '#1f5fae'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70000; i++) { g.fillStyle = ['rgba(10,40,90,.35)', 'rgba(70,140,220,.28)', 'rgba(20,70,140,.4)'][i % 3]; g.fillRect(rng() * w, rng() * h, 1, 2 + rng() * 3); }
-    for (let i = 0; i < 70; i++) { const x = rng() * w, y = rng() * h, r = 40 + rng() * 120, c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, 'rgba(226,205,160,.11)'); c.addColorStop(1, 'rgba(226,205,160,0)'); g.fillStyle = c; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-    for (let i = 0; i < 34000; i++) { const edge = rng() < 0.3, x = edge ? (rng() < 0.5 ? rng() ** 2 : 1 - rng() ** 2) : rng(); g.fillStyle = `rgba(236,217,176,${0.14 + rng() * 0.3})`; g.fillRect(x * w, rng() * h, 1.3, 1.3); }
-  });
-  turf.anisotropy = 8; flat(W * 2, H * 2, std(0xffffff, 0.95, { map: turf, envMapIntensity: 0.5 }), 0, 0, 0);
-  const white = std(0xf5f6f2, 0.8, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  for (const s of [-1, 1]) flat(W * 2, L, white, 0, 0.003, s * S); flat(L, S * 2 + 0.4, white, 0, 0.003, 0);
-
-  buildCage(scene, add); buildNet(add);
+  flat(260, 260, std(0x587548, 1), 0, -0.06, 0);
+  // The court of each size is made when it is first played on.
+  const courts = {}; const show = size => { courts[size] ||= buildCourt(scene, WIDTH[size]); for (const k in courts) courts[k].visible = k === size; };
 
   // Marks: where it bounces, where it meets the wall, and where to stand
   const ring = (color, parts) => { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); for (const [a, b] of parts) g.add(new THREE.Mesh(new THREE.RingGeometry(a, b, 40), m)); g.visible = false; g.renderOrder = 3; scene.add(g); return g; };
@@ -44,10 +34,32 @@ export function buildWorld(renderer) {
   const wall = ring(0xffb03a, [[0, 0.06], [0.19, 0.225]]);
   const stand = ring(0xffffff, [[0.27, 0.31]]); stand.rotation.x = -Math.PI / 2; stand.children[0].material.opacity = 0.75;
   for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CircleGeometry(0.05, 20), stand.children[0].material); f.scale.set(1, 2.3, 1); f.position.x = s * 0.09; stand.add(f); }
-  return { scene, landing, wall, stand };
+  // The box a serve has to land in
+  const box = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xe2f54a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); box.rotation.x = -Math.PI / 2; box.visible = false; scene.add(box);
+  return { scene, landing, wall, stand, box, show };
 }
 
-function buildCage(scene, add) {
+function buildCourt(scene, W) {
+  const court = new THREE.Group(), rng = mulberry(7); scene.add(court);
+  const add = (geo, mat, x = 0, y = 0, z = 0, cast = false, recv = false) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = recv; court.add(m); return m; };
+  const flat = (w, d, mat, x, y, z) => { const m = add(new THREE.PlaneGeometry(w, d), mat, x, y, z, false, true); m.rotation.x = -Math.PI / 2; return m; };
+  flat(W * 2 + 5, H * 2 + 5, std(0xa7a49b, 0.95), 0, -0.02, 0);
+  // Blue turf: short fibres with sand brushed into it, thicker near the walls
+  const PX = 80, turf = canvasTex(W * 2 * PX, H * 2 * PX, (g, w, h) => {
+    g.fillStyle = '#1f5fae'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 23000 * W; i++) { g.fillStyle = ['rgba(10,40,90,.35)', 'rgba(70,140,220,.28)', 'rgba(20,70,140,.4)'][i % 3]; g.fillRect(rng() * w, rng() * h, 1, 2 + rng() * 3); }
+    for (let i = 0; i < 23 * W; i++) { const x = rng() * w, y = rng() * h, r = 40 + rng() * 120, c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, 'rgba(226,205,160,.11)'); c.addColorStop(1, 'rgba(226,205,160,0)'); g.fillStyle = c; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    for (let i = 0; i < 11000 * W; i++) { const edge = rng() < 0.3, x = edge ? (rng() < 0.5 ? rng() ** 2 : 1 - rng() ** 2) : rng(); g.fillStyle = `rgba(236,217,176,${0.14 + rng() * 0.3})`; g.fillRect(x * w, rng() * h, 1.3, 1.3); }
+  });
+  turf.anisotropy = 8; flat(W * 2, H * 2, std(0xffffff, 0.95, { map: turf, envMapIntensity: 0.5 }), 0, 0, 0);
+  const white = std(0xf5f6f2, 0.8, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  for (const s of [-1, 1]) flat(W * 2, L, white, 0, 0.003, s * S); flat(L, S * 2 + 0.4, white, 0, 0.003, 0);
+
+  buildCage(court, add, W); buildNet(add, W);
+  return court;
+}
+
+function buildCage(scene, add, W) {
   const steel = std(0x15202c, 0.45, { metalness: 0.6 }), bars = [], box = new THREE.BoxGeometry(1, 1, 1);
   const bar = (x0, y0, z0, x1, y1, z1, t = 0.06) => bars.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) + t, Math.abs(y1 - y0) + t, Math.abs(z1 - z0) + t]);
   // Clear, with a few soft streaks so that you can see it is there
@@ -66,8 +78,8 @@ function buildCage(scene, add) {
   };
   const o = 0.05;
   for (const z of [-H, H]) {
-    const Z = z + Math.sign(z) * o; for (let i = 0; i < 3; i++) panel('glass', false, z, -W + i * 2, -W + (i + 1) * 2, 0, 3); panel('fence', false, z, -W, W, 3, 4);
-    for (let i = 0; i <= 3; i++) bar(-W + i * 2 + (i ? i === 3 ? o : 0 : -o), 0, Z, -W + i * 2 + (i ? i === 3 ? o : 0 : -o), i % 3 ? 3 : 4, Z, i % 3 ? 0.035 : 0.08); for (const y of [3, 4]) bar(-W, y, Z, W, y, Z, 0.05);
+    const Z = z + Math.sign(z) * o; for (let i = 0; i < W; i++) panel('glass', false, z, -W + i * 2, -W + (i + 1) * 2, 0, 3); panel('fence', false, z, -W, W, 3, 4);
+    for (let i = 0; i <= W; i++) { const x = -W + i * 2 + (i ? i === W ? o : 0 : -o), end = i % W === 0; bar(x, 0, Z, x, end ? 4 : 3, Z, end ? 0.08 : 0.035); } for (const y of [3, 4]) bar(-W, y, Z, W, y, Z, 0.05);
   }
   for (const x of [-W, W]) {
     const X = x + Math.sign(x) * o;
@@ -82,9 +94,9 @@ function buildCage(scene, add) {
   bars.forEach(([x, y, z, a, b, c], i) => { d.position.set(x, y, z); d.scale.set(a, b, c); d.updateMatrix(); im.setMatrixAt(i, d.matrix); }); scene.add(im);
 }
 
-function buildNet(add) {
+function buildNet(add, W) {
   const cloth = canvasTex(64, 64, (g, w, h) => { g.strokeStyle = 'rgba(14,16,18,1)'; g.lineWidth = 9; g.strokeRect(0, 0, w, h); }, { repeat: [W * 2 / 0.045, 0.85 / 0.045], aniso: 8 });
-  const geo = new THREE.PlaneGeometry(W * 2, 1, 12, 1), p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) > 0 ? netHeight(p.getX(i)) - 0.03 : 0.02);
+  const geo = new THREE.PlaneGeometry(W * 2, 1, 12, 1), p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) > 0 ? NET.centerH + (NET.sideH - NET.centerH) * Math.abs(p.getX(i)) / W - 0.03 : 0.02);
   add(geo, new THREE.MeshLambertMaterial({ map: cloth, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
   const tape = std(0xf6f6f2, 0.7), a = Math.atan2(NET.sideH - NET.centerH, W); for (const s of [-1, 1]) add(new THREE.BoxGeometry(W + 0.01, 0.06, 0.02), tape, s * W / 2, (NET.centerH + NET.sideH) / 2 - 0.03, 0, true).rotation.z = s * a;
   add(new THREE.BoxGeometry(0.05, NET.centerH - 0.04, 0.014), tape, 0, NET.centerH / 2, 0, true);

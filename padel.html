@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d2233">
-<title>Padel test court</title>
+<title>Padel Madness</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23d9ee2f'/%3E%3Cpath d='M5 7c9 4 9 14 0 18M27 7c-9 4-9 14 0 18' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
 <link rel="modulepreload" href="./lib/three.core.js">
 <link rel="stylesheet" href="./css/style.css">
@@ -16,10 +16,15 @@
 <canvas id="view" aria-label="Padel court"></canvas>
 
 <div id="hud">
-  <div id="drill"><div><b id="s-in">0/0</b><span>In</span></div><div><b id="s-row">0</b><span>In a row</span></div><div><b id="s-walls">0</b><span>Off a wall</span></div></div>
+  <div id="board" hidden>
+    <div class="row" data-team="near"><i></i><span></span><u></u><em></em><b></b></div>
+    <div class="row" data-team="far"><i></i><span></span><u></u><em></em><b></b></div>
+  </div>
+  <div id="drill" hidden><div><b id="s-in">0/0</b><span>In</span></div><div><b id="s-row">0</b><span>In a row</span></div><div><b id="s-walls">0</b><span>Off a wall</span></div></div>
   <button id="pauseBtn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
   <div id="call" role="status" aria-live="polite"><strong></strong><span></span></div>
   <div id="hint"></div>
+  <div id="mine" role="status" aria-live="polite"></div>
   <div id="stick" aria-hidden="true"><i></i></div>
   <div id="swipe" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20V5M6 11l6-6 6 6"/></svg></div>
   <div id="step" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34"><path fill="currentColor" d="M12 3l8 11h-5v7H9v-7H4z"/></svg></div>
@@ -27,8 +32,41 @@
 </div>
 
 <div id="shade">
-  <section id="setup" class="panel">
-    <h2 id="title">Padel test court</h2>
+  <section id="home" class="panel">
+    <h1>Padel <br><mark>Madness</mark></h1>
+    <nav class="levels">
+      <button type="button" class="primary" data-go="ai"><b>Play vs AI</b><span>Singles, or doubles with a teammate</span></button>
+      <button type="button" data-go="practice"><b>Practice</b><span>A ball machine to learn the walls</span></button>
+    </nav>
+    <nav class="line"><button type="button" data-go="exit">Back</button></nav>
+  </section>
+
+  <section id="ai" class="panel wide" hidden>
+    <h2>Play vs AI</h2>
+    <div class="cols">
+      <fieldset><legend>Players</legend>
+        <label><input type="radio" name="size" value="singles"><span>Singles</span></label>
+        <label><input type="radio" name="size" value="doubles"><span>Doubles</span></label>
+      </fieldset>
+      <fieldset><legend>Match length</legend>
+        <label><input type="radio" name="length" value="blitz"><span>First to 3 games</span></label>
+        <label><input type="radio" name="length" value="classic"><span>1 set</span></label>
+        <label><input type="radio" name="length" value="marathon"><span>Best of 3</span></label>
+      </fieldset>
+    </div>
+    <fieldset id="mates"><legend>Your teammate</legend></fieldset>
+    <h3>Choose a level to start</h3>
+    <nav class="four">
+      <button type="button" data-level="easy"><b>Easy</b><span>Slow balls. They struggle with the glass</span></button>
+      <button type="button" data-level="medium"><b>Medium</b><span>Good off the back glass, and sometimes a lob</span></button>
+      <button type="button" data-level="hard"><b>Hard</b><span>Rush the net and aim for the corners</span></button>
+      <button type="button" data-level="pro"><b>Pro</b><span></span></button>
+    </nav>
+    <nav class="line"><button type="button" data-go="home">Back</button></nav>
+  </section>
+
+  <section id="practice" class="panel wide" hidden>
+    <h2>Practice</h2>
     <div class="cols">
       <fieldset><legend>Ball</legend>
         <label><input type="radio" name="ball" value="back"><span>Back glass</span></label>
@@ -42,6 +80,8 @@
         <label><input type="radio" name="pace" value="1"><span>Medium</span></label>
         <label><input type="radio" name="pace" value="1.2"><span>Fast</span></label>
       </fieldset>
+    </div>
+    <div class="cols options">
       <fieldset><legend>Looking behind you</legend>
         <label><input type="radio" name="camera" value="auto"><span>Turns by itself</span></label>
         <label><input type="radio" name="camera" value="hand"><span>I turn it</span></label>
@@ -52,12 +92,44 @@
       </fieldset>
     </div>
     <p class="how">Walk where the white arrow points. Let the ball bounce and come off the wall, then swipe up to hit it. <span class="byhand">Tap Turn, or press Space, to look behind you.</span></p>
-    <nav class="line"><button type="button" class="primary" id="go">Start</button><a href="./index.html">Back to pickleball</a></nav>
+    <nav class="line"><button type="button" class="primary" data-go="feed">Start</button><button type="button" data-go="home">Back</button></nav>
+  </section>
+
+  <section id="paused" class="panel wide" hidden>
+    <h2>Paused</h2>
+    <div class="cols options">
+      <fieldset><legend>Looking behind you</legend>
+        <label><input type="radio" name="pcamera" value="auto"><span>Turns by itself</span></label>
+        <label><input type="radio" name="pcamera" value="hand"><span>I turn it</span></label>
+      </fieldset>
+      <fieldset><legend>Racket hand</legend>
+        <label><input type="radio" name="phand" value="-1"><span>Left</span></label>
+        <label><input type="radio" name="phand" value="1"><span>Right</span></label>
+      </fieldset>
+    </div>
+    <nav class="row"><button type="button" class="primary" data-go="resume">Resume</button><button type="button" data-go="again">Restart</button><button type="button" data-go="home">Padel menu</button></nav>
+  </section>
+
+  <section id="over" class="panel" hidden>
+    <h2></h2>
+    <p class="note" hidden></p>
+    <div class="final"><span class="us"></span><b></b><b></b><span class="them"></span></div>
+    <p class="setline" hidden></p>
+    <dl class="stats"></dl>
+    <nav class="row"><button type="button" class="primary" data-go="again">Play again</button><button type="button" data-go="ai">Change level</button><button type="button" data-go="home">Padel menu</button></nav>
   </section>
 </div>
 
+<div id="vs" hidden>
+  <div class="half you"><i class="rays"></i><img alt=""><div class="bar"><small></small><strong></strong><span></span></div></div>
+  <div class="half foe"><i class="rays"></i><img alt=""><div class="bar"><small></small><strong></strong><span></span></div></div>
+  <i class="seam"></i><div class="sparks"></div>
+  <div class="mark" aria-hidden="true"><b>V</b><b>S</b></div>
+  <p class="match"></p>
+</div>
+
 <div id="boot">Setting up the court…</div>
-<noscript>The padel test court needs JavaScript.</noscript>
+<noscript>Padel Madness needs JavaScript.</noscript>
 <script type="module" src="./js/padel/main.js"></script>
 </body>
 </html>
