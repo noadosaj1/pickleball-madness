@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const PANELS = ['menu', 'play', 'ai', 'learn', 'rival', 'practice', 'ladder', 'settings', 'paused', 'friend', 'locker', 'waiting', 'over'];
+const PANELS = ['menu', 'play', 'pickle', 'ai', 'learn', 'rival', 'practice', 'ladder', 'settings', 'paused', 'friend', 'locker', 'waiting', 'over'];
 
 export class UI {
   constructor(on) {
@@ -62,7 +62,7 @@ export class UI {
     $('[data-go=friendHost]').classList.toggle('primary', !invited); $('[data-go=friendJoin]').classList.toggle('primary', invited);
     const f = $('#friend'); f.querySelector('.setup').hidden = state !== 'setup'; f.querySelector('.wait').hidden = state !== 'hosting';
     f.querySelector('.say').textContent = text; f.querySelector('.code').textContent = code; $('#friendBack').textContent = state === 'setup' ? 'Back' : 'Cancel';
-    $('#friendBack').dataset.go = state === 'setup' ? 'play' : 'friend';
+    $('#friendBack').dataset.go = state === 'setup' ? 'pickle' : 'friend';
   }
   duel(on) { $('#restart').hidden = on; $('#paused [data-go=menu]').textContent = on ? 'Leave the match' : 'Main menu'; }
   waiting(name) { $('#waiting h2').textContent = `${name} paused`; }

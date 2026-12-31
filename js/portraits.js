@@ -3,7 +3,7 @@
 // save them again after changing a rival's look or a stance.
 import * as THREE from '../lib/three.module.js';
 import { BALL, PADDLE } from './constants.js';
-import { Opponent } from './actors.js';
+import { Opponent, scrap } from './actors.js';
 import { V, add, cross, mul, norm } from './vec.js';
 
 const W = 680, H = 600;
@@ -25,8 +25,9 @@ export function poseOf(s, hand) {
   return { p: add(s.grip, mul(u, k)), u, n, w: mul(x, -hand), v: V(), roll: 0 };      // a left-hander is a mirrored figure with a readable paddle
 }
 
+// ready, if given, may change the figure once it is dressed: padel puts its own racket in the hand.
 // wanted: [{ look, stance, color, hand, big }]. big: seen from below and closer by. Returns one image address for each.
-export function portraits(wanted) {
+export function portraits(wanted, ready = () => {}) {
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.setClearColor(0, 0);
@@ -41,14 +42,14 @@ export function portraits(wanted) {
   const out = wanted.map(({ look, stance, color, hand = 1, big = false }) => {
     cam.position.set(0.14, big ? 1.02 : 1.2, big ? 2.2 : 2.45); cam.lookAt(0, big ? 1.36 : 1.33, 0);
     const s = STANCES[stance];
-    fig.dress(look); turn.scale.x = hand; for (const l of rims) l.color.set(color).lerp(new THREE.Color(0xffffff), 0.35);
+    fig.dress(look); ready(fig, look); turn.scale.x = hand; for (const l of rims) l.color.set(color).lerp(new THREE.Color(0xffffff), 0.35);
     const me = { x: 0, z: 0, vx: 0, vz: 0, pose: poseOf(s, hand) }; fig.off.copy(s.off);
     for (let i = 0; i < 40; i++) fig.update(me, 0.05, true, V(s.off.x, s.off.y + 0.06, s.off.z));
     fig.head.rotation.set(-0.03, 0.06, 0);
     ball.visible = !!s.ball; ball.position.set(s.off.x * hand, s.off.y + 0.07, s.off.z + 0.01);
     r.render(scene, cam); return canvas.toDataURL('image/webp', 0.9);
   });
-  scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  scrap(scene);
   r.dispose(); r.forceContextLoss();
   return out;
 }

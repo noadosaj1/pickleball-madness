@@ -16,8 +16,8 @@ export class PadelLook {
     const p = game.player, b = game.ball.p, q = game.paddle.pose.p, ez = p.z + EYE.back;
     const to = (x, y, z) => ({ yaw: Math.atan2(p.x - x, Math.max(0.35, ez - z)) * 0.8, pitch: EYE.pitch + (Math.atan2(y - EYE.y, Math.hypot(x - p.x, Math.max(0.35, ez - z))) - EYE.pitch) * 0.8 });
     let t = to(q.x, q.y, q.z), time = 0.17;
-    if (game.ballOn && b.z < p.z - PLANE) t.pitch = Math.max(t.pitch, Math.min(EYE.pitch, Math.atan2(b.y - EYE.y, ez - b.z) - 0.5));   // keep the ball below the top edge
-    const wall = game.live && game.wallAt, past = b.z > p.z - PLANE - 0.6;
+    if (game.ballOn && b.z < p.z - PLANE) t.pitch = Math.max(t.pitch, Math.min(0.3, Math.atan2(b.y - EYE.y, ez - b.z) - 0.5));   // keep the ball below the top edge
+    const wall = game.live && game.mine !== false && game.wallAt, past = b.z > p.z - PLANE - 0.6;
     if (auto && wall && past && game.spot) {
       if (!this.side) this.side = this.sideOf(game);
       const hit = game.crossing(), wait = hit ? hit.t - game.clock : 1, dx = b.x - p.x, dz = ez - b.z;

@@ -30,7 +30,7 @@ A match is one set (Blitz), best of three (Classic) or best of five (Marathon). 
 
 On a phone or tablet without a mouse, one thumb walks with a joystick and the other drags the paddle and swipes. The sides swap with the paddle hand in Settings. It plays in both directions, but sideways shows more of the court.
 
-**Padel test court** (`padel.html`, under Play) is the first step of a second sport: a ball machine on a glass court, to get the walls right. It has its own ball, court and bounces. There is no rival and no score yet.
+**Padel** (`padel.html`, under Play) is the second sport, with its own ball, court and bounces. Play singles on a 6 m court or doubles with a computer teammate on a 10 m one, at four levels (Pro opens after beating Hard). Points go 15, 30, 40, with one golden point at 40 all. A serve gets two tries. Practice feeds balls off the glass and the fence.
 
 ## How a swing works
 
@@ -65,7 +65,7 @@ The game helps with what a flat screen hides: a racket that points near the inco
 - `js/game.js`: the simulation, with no browser code
 - `js/world.js`, `js/actors.js`, `js/audio.js`, `js/ui.js`, `js/tutorial.js`, `js/main.js`: graphics, sound, menus and input
 - `js/news.js`: the "What's new" popup. Add an entry here with every update players can notice
-- `js/padel/`: the padel test court. `court.js` has the sizes, `physics.js` the turf, glass, fence and net, `game.js` the ball machine and the hitting, `look.js` the turning view, `world.js` the court and racket, `main.js` the page. Flight, spin, swipes and touch controls are shared with pickleball
+- `js/padel/`: padel. `court.js` has the sizes, `physics.js` the turf, glass, fence and net, `game.js` the ball machine and the hitting, `match.js` serving, turns and doubles, `rules.js` faults and score, `bot.js` the rivals and the teammate, `cast.js` who they are, `look.js` the turning view, `world.js` the court and racket, `main.js` the page. Flight, spin, swipes and touch controls are shared with pickleball
 - `lib/`: Three.js r188 (MIT), PeerJS 1.5.5 (MIT)
 
 ## Tests

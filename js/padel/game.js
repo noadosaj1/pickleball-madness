@@ -1,6 +1,6 @@
 // The padel test court: a machine feeds balls, the player lets them come off the walls and hits
 // them back. No browser code, so it can be tested headless.
-import { BALL, COURT, PHYS, RACKET } from './court.js';
+import { BALL, COURT, PHYS, RACKET, setCourt } from './court.js';
 import { makeBall, outside, predict, solveShot, solveShotOver, stepBall } from './physics.js';
 import { EYE, PLANE, PlayerPaddle } from '../paddle.js';
 import { SwingReader, sideways } from '../swing.js';
@@ -13,13 +13,21 @@ export const TYPES = ['back', 'side', 'fence', 'open'];
 
 // A padel racket is thick, with a soft foam middle: the ball sinks in and springs off, so gentle
 // swings already carry far, and a slow swipe straight up from the back of the court is a lob.
+// Up high and near the net, a fast swipe is a smash. The topspin makes it kick up off the turf, over
+// the glass or all the way back to your own side.
+export const SMASH = { y: 1.75, z: 6.5, speed: 6 };
+export function smash(p, tx, speed, tz = -6.6, spin = 190) {
+  const ux = tx - p.x, uz = tz - p.z, dist = Math.hypot(ux, uz), w = V(uz / dist * spin, 0, -ux / dist * spin);
+  return { ...solveShotOver(p, tx, tz, 0.1, dist / speed, w), w, smash: true };
+}
 const DEPTH = [[1.2, 2.4], [2, 4], [3, 5.6], [5, 7], [9, 7.9], [13, 8.4], [17, 8.9]];
 const curve = x => { let [x0, y0] = DEPTH[0]; for (const [x1, y1] of DEPTH) { if (x <= x1) return x1 === x0 ? y1 : lerp(y0, y1, clamp((x - x0) / (x1 - x0), 0, 1)); x0 = x1; y0 = y1; } return y0; };
 export function planShot({ p, swing, wide = 0, side = 1 }) {
   const { dir, peak: s } = swing, t = sideways(dir), poor = smooth(0.35, 1.25, wide), hard = Math.min(s, 13);
   const e = swing.eta - 0.05, off = Math.sign(e) * Math.max(0, Math.abs(e) - 0.05), pull = clamp(-side * off * 3, -0.7, 0.7);
   const lob = smooth(0.8, 0.97, dir.y) * (1 - smooth(2.5, 4.5, s)) * smooth(3, 6, p.z);
-  const tx = clamp((t === 0 ? p.x * 0.45 : lerp(p.x * 0.45, Math.sign(t) * 2.4, Math.abs(t))) + pull, -2.6 - 0.6 * poor, 2.6 + 0.6 * poor);
+  const W = COURT.halfW, tx = clamp((t === 0 ? p.x * 0.45 : lerp(p.x * 0.45, Math.sign(t) * (W - 0.6), Math.abs(t))) + pull, -W + 0.4 - 0.6 * poor, W - 0.4 + 0.6 * poor);
+  if (p.y > SMASH.y && p.z < SMASH.z && s > SMASH.speed) return smash(p, tx, 21 + hard * 0.65 - 4 * poor);
   const tz = lerp(curve(s), 8, lob) * (1 - 0.3 * poor);
   let vh = (8 + 0.95 * hard) * (1 - 0.25 * poor), margin = 0.25 + 0.7 * smooth(0.45, 1, dir.y) * (1 - 0.7 * smooth(4, 10, s)) + 2 * lob - 0.45 * poor;
   if (dir.y < -0.2) margin = Math.min(margin, 0.16);
@@ -31,10 +39,10 @@ export function planShot({ p, swing, wide = 0, side = 1 }) {
 
 // Where to meet a ball: the best point of its path between the first bounce and the second.
 // Balls off a wall are met after it. Null when it never comes to a comfortable height.
-export function bestSpot({ path, walls }) {
+export function bestSpot({ path, walls }, early = false) {
   let best = null, low = Infinity;
   for (const q of path) {
-    if (q.n !== 1 || q.w < walls.length || q.y < 0.45 || q.y > 1.7 || q.z > 8.5 || q.z < 1) continue;
+    if (q.n !== 1 || (!early && q.w < walls.length) || q.y < 0.45 || q.y > 1.7 || q.z > 8.5 || q.z < 1) continue;
     const cost = Math.abs(q.y - 0.9) + 0.25 * Math.max(0, q.z - 8.1); if (cost < low) { low = cost; best = q; }
   }
   return best;
@@ -69,6 +77,7 @@ export class PadelGame {
   reset() { this.stats = { balls: 0, good: 0, streak: 0, best: 0, walls: 0 }; }
   setHand(h) { this.hand = this.paddle.hand = h; }
   start(type = 'mix', pace = 1) {
+    setCourt('singles');
     this.type = type; this.pace = pace; this.count = 0; this.reset(); Object.assign(this.player, { x: 0, z: { fence: 6.2, open: 7 }[type] || 9, vx: 0, vz: 0 }); this.wait(1.4);
   }
   wait(t) { this.phase = 'wait'; this.t = 0; this.feedIn = t; this.ballOn = false; this.clearPlan(); this.shot = null; this.line(); }
@@ -88,10 +97,10 @@ export class PadelGame {
   look() {
     const p = this.plan = predict(this.ball), c = this.clock; for (const l of [p.path, p.walls, p.bounces]) for (const q of l) q.t += c;
     if (this.r.n) for (const q of p.path) q.n += this.r.n;
-    const b = p.bounces[0]; this.landing = !this.r.n && b && b.z > 0 ? b : null; this.spot = bestSpot(p);
+    const b = p.bounces[0]; this.landing = !this.r.n && b && b.z > 0 ? b : null; this.spot = bestSpot(p) || bestSpot(p, true);
     this.wallAt = this.spot ? p.walls.filter(w => w.t < this.spot.t).at(-1) || null : null;
     // Where to stand for it: a racket's length behind the ball, on the side with more room.
-    if (this.spot) { const s = this.spot, side = s.x * this.hand > 1.5 ? 1 : s.x * this.hand < -1.9 ? -1 : s.x * this.hand < -0.5 ? -1 : 1; this.stand = { x: clamp(s.x - side * this.hand * 0.55, -2.7, 2.7), z: clamp(s.z + PLANE, 1.2, 9.6) }; }
+    if (this.spot) { const s = this.spot, side = s.x * this.hand > COURT.halfW - 1.5 ? 1 : s.x * this.hand < 1.1 - COURT.halfW ? -1 : s.x * this.hand < -0.5 ? -1 : 1; this.stand = { x: clamp(s.x - side * this.hand * 0.55, 0.3 - COURT.halfW, COURT.halfW - 0.3), z: clamp(s.z + PLANE, 1.2, 9.6) }; }
   }
 
   event(type, d) {
@@ -117,7 +126,8 @@ export class PadelGame {
   // The ball reaches the racket from the front, or from behind once it has come off the back glass.
   get dir() { return this.ball.v.z < 0 ? -1 : 1; }
   lead() { return this.dir * (this.player.z - PLANE - this.ball.p.z); }          // metres before it gets there
-  get live() { return this.phase === 'rally' && this.r.last === 'machine'; }
+  get live() { return this.phase === 'rally' && this.r.last !== 'player' && this.r.last !== 'mate'; }
+  get playable() { return this.live; }                                            // may the player hit it now?
   eta() { return this.live ? this.lead() / Math.max(1.5, Math.abs(this.ball.v.z)) : 0; }
 
   // As in ../game.js: a swipe becomes a hit when the drawn racket meets the ball. There is one
@@ -125,7 +135,7 @@ export class PadelGame {
   swingHit() {
     const b = this.ball, sw = this.swing, s = sw.cur;
     if (this.shot) return this.meet();
-    if (!this.live || !s || !s.dir || s.used || s.len < 0.05) return;
+    if (!this.playable || !s || !s.dir || s.used || s.len < 0.05) return;
     const lead = this.lead(), dx = b.p.x - this.player.x;
     if (lead < HELP.behind || lead > 2.4 || Math.abs(dx) > HELP.reach || b.p.y > 2.6) return;
     if (!sw.active && this.clock - s.peakT > HELP.hold) return;
@@ -149,8 +159,11 @@ export class PadelGame {
   strike(s) {
     const b = this.ball, shot = planShot({ p: b.p, swing: s, wide: s.wide, side: s.side }), d = sub(shot.v, b.v), speed = len(d) * 0.72, r = this.r;
     b.v = shot.v; b.w = shot.w; r.last = 'player'; r.n = r.w = 0; r.net = false; this.sinceHit = 0; this.clearPlan();
-    this.out('hit', { p: copy(b.p), speed, q: smooth(0.35, 1.3, s.wide), out: copy(b.v), n: norm(d), wall: r.wall, timing: Math.abs(s.eta - 0.05) < 0.1 ? 0 : Math.sign(s.eta - 0.05) });
+    this.struck('player', shot);
+    this.out('hit', { who: 'player', smash: !!shot.smash, p: copy(b.p), speed, q: smooth(0.35, 1.3, s.wide), out: copy(b.v), n: norm(d), wall: r.wall, timing: Math.abs(s.eta - 0.05) < 0.1 ? 0 : Math.sign(s.eta - 0.05) });
   }
+
+  struck() {}                                               // a match keeps count here
 
   // The next time the ball crosses the plane of the racket. After a wall counts more than before it.
   crossing() {
@@ -158,7 +171,7 @@ export class PadelGame {
     const z = this.player.z - PLANE, P = this.plan.path; let hit = null;
     for (let i = 1; i < P.length; i++) {
       const a = P[i - 1], b = P[i]; if (b.t < this.clock - 0.02 || (a.z - z) * (b.z - z) > 0) continue;
-      if (b.y < 2.3 && Math.abs(b.x - this.player.x) < 2) hit = b;
+      if (b.y < 2.3 && Math.abs(b.x - this.player.x) < 2 && (b.y > 0.25 || !hit) && (b.n || !this.mustBounce)) hit = b;
     }
     return hit;
   }
@@ -166,7 +179,7 @@ export class PadelGame {
     const pd = this.paddle, p = this.player, b = this.ball, sw = this.swing, s = this.shot || sw.cur, goal = this.crossing(), wait = goal ? goal.t - this.clock : 9;
     const m = 1 - Math.exp(-dt * 5); this.mx += (pd.x - this.mx) * m; this.my += (pd.y - this.my) * m;
     const front = p.z - PLANE - b.p.z, lead = this.lead(), near = this.live && lead < 0.9 && lead > -0.6;
-    const swinging = !!this.shot || (near && s && s.dir && !s.used && (sw.active || this.clock - s.peakT < HELP.hold));
+    const swinging = !!this.shot || (near && this.playable && s && s.dir && !s.used && (sw.active || this.clock - s.peakT < HELP.hold));
     const spot = this.nearBall(goal, wait, swinging ? s : null), want = smooth(HELP.edge, HELP.area, spot.d);
     this.care += (want - this.care) * (1 - Math.exp(-dt / (want < this.care ? 0.05 : 0.1)));
     let x = 0, y = 0, z = 0, w = 7, top = 2.4, acc = 26;

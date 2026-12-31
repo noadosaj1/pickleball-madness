@@ -51,10 +51,18 @@
   <section id="play" class="panel" hidden>
     <h2>Play</h2>
     <nav class="levels">
+      <button type="button" class="primary" data-go="pickle"><b>Pickleball</b><span>Online, against the AI, or the tutorial</span></button>
+      <button type="button" data-go="padel"><b>Padel</b><span>Glass walls and smashes. Singles or doubles</span></button>
+    </nav>
+    <nav class="line"><button type="button" data-go="back">Back</button></nav>
+  </section>
+
+  <section id="pickle" class="panel" hidden>
+    <h2>Pickleball</h2>
+    <nav class="levels">
       <button type="button" class="primary" data-go="friend"><b>Play online</b><span>With a friend, using a code</span></button>
       <button type="button" data-go="ai"><b>Play vs AI</b><span>Career or Rivals</span></button>
       <button type="button" data-go="learn"><b>Tutorial</b><span>Learn the game or practice your shots</span></button>
-      <button type="button" data-go="padel"><b>Padel test court</b><span>Try the glass walls with a ball machine</span></button>
     </nav>
     <nav class="line"><button type="button" data-go="back">Back</button></nav>
   </section>
@@ -183,7 +191,7 @@
       </div>
     </div>
     <div class="wait"><output class="code"></output><nav class="line"><button type="button" class="primary" data-go="friendShare">Send the link</button></nav></div>
-    <nav class="line"><button type="button" data-go="play" id="friendBack">Back</button></nav>
+    <nav class="line"><button type="button" data-go="pickle" id="friendBack">Back</button></nav>
   </section>
 
   <section id="waiting" class="panel" hidden>
