@@ -73,6 +73,7 @@ function go(cmd) {
   else if (Object.hasOwn(LEVELS, cmd)) { settings.level = cmd; save(); begin('match'); }
   else if (cmd === 'tutorial') begin('tutorial');
   else if (cmd === 'practice') ui.panel('practice');
+  else if (cmd === 'padel') location.href = './padel.html';
   else if (cmd === 'startPractice') { practiceOpts = ui.practiceOptions(); begin('practice'); }
   else if (cmd === 'settings') { settingsFrom = ui.shown; ui.panel('settings'); }
   else if (cmd === 'back') { if (ui.shown === 'settings') ui.panel(settingsFrom); else go(UP[ui.shown] || 'menu'); }
