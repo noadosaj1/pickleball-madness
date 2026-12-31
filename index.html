@@ -38,12 +38,8 @@
   <section id="menu" class="panel" hidden>
     <h1>Pickleball <br><mark>Madness</mark></h1>
     <nav>
-      <button type="button" class="primary" data-go="rival">Play a match</button>
-      <button type="button" data-go="friend">Play a friend</button>
-      <button type="button" data-go="ladder">Boss ladder</button>
-      <button type="button" data-go="locker">Your player</button>
-      <button type="button" data-go="practice">Ball machine</button>
-      <button type="button" data-go="tutorial">Tutorial</button>
+      <button type="button" class="primary" data-go="play">Play</button>
+      <button type="button" data-go="locker">Customize</button>
       <button type="button" data-go="settings">Settings</button>
     </nav>
     <dl class="keys"></dl>
@@ -51,8 +47,36 @@
     <button type="button" class="quiet" data-go="news">What's new</button>
   </section>
 
+  <section id="play" class="panel" hidden>
+    <h2>Play</h2>
+    <nav class="levels">
+      <button type="button" class="primary" data-go="friend"><b>Play online</b><span>With a friend, using a code</span></button>
+      <button type="button" data-go="ai"><b>Play vs AI</b><span>Career or Rivals</span></button>
+      <button type="button" data-go="learn"><b>Tutorial</b><span>Learn the game or practice your shots</span></button>
+    </nav>
+    <nav class="line"><button type="button" data-go="back">Back</button></nav>
+  </section>
+
+  <section id="ai" class="panel" hidden>
+    <h2>Play vs AI</h2>
+    <nav class="levels">
+      <button type="button" class="primary" data-go="ladder"><b>Career</b><span id="climb"></span></button>
+      <button type="button" data-go="rival"><b>Rivals</b><span>One match: easy, medium or hard</span></button>
+    </nav>
+    <nav class="line"><button type="button" data-go="back">Back</button></nav>
+  </section>
+
+  <section id="learn" class="panel" hidden>
+    <h2>Tutorial</h2>
+    <nav class="levels">
+      <button type="button" class="primary" data-go="tutorial"><b>Learn to play</b><span>Move, serve and rally, step by step</span></button>
+      <button type="button" data-go="practice"><b>Ball machine</b><span>Practice shots with no score</span></button>
+    </nav>
+    <nav class="line"><button type="button" data-go="back">Back</button></nav>
+  </section>
+
   <section id="rival" class="panel" hidden>
-    <h2>Play a match</h2>
+    <h2>Rivals</h2>
     <fieldset class="lengths"><legend>Match length</legend>
       <label><input type="radio" name="length" value="blitz"><span><b>Blitz</b>1 set</span></label>
       <label><input type="radio" name="length" value="classic"><span><b>Classic</b>Best of 3</span></label>
@@ -68,7 +92,7 @@
   </section>
 
   <section id="ladder" class="panel" hidden>
-    <h2>Boss ladder</h2><p></p>
+    <h2>Career</h2><p></p>
     <div class="rungs"></div>
     <nav class="line"><button type="button" data-go="back">Back</button></nav>
   </section>
@@ -126,14 +150,14 @@
   </section>
 
   <section id="locker" class="panel" hidden>
-    <h2>Your player</h2>
+    <h2>Customize</h2>
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="shirt">Shirt</button><button type="button" role="tab" data-tab="racket">Racket</button><button type="button" role="tab" data-tab="hat">Hat</button></div>
     <div class="rail"></div>
     <nav class="line"><button type="button" class="primary" data-go="lockerDone">Done</button></nav>
   </section>
 
   <section id="friend" class="panel" hidden>
-    <h2>Play a friend</h2>
+    <h2>Play online</h2>
     <p class="say" role="status" aria-live="polite"></p>
     <div class="setup">
       <label class="field"><span>Your name</span><input id="myName" type="text" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
@@ -153,7 +177,7 @@
       </div>
     </div>
     <div class="wait"><output class="code"></output><nav class="line"><button type="button" class="primary" data-go="friendShare">Send the link</button></nav></div>
-    <nav class="line"><button type="button" data-go="menu" id="friendBack">Back</button></nav>
+    <nav class="line"><button type="button" data-go="play" id="friendBack">Back</button></nav>
   </section>
 
   <section id="waiting" class="panel" hidden>
@@ -167,7 +191,7 @@
     <div class="final"><span>You</span><b></b><b></b><span class="foe-name">Rival</span></div>
     <p class="setline" hidden></p>
     <dl class="stats"></dl>
-    <nav><button type="button" class="primary" data-go="match">Play again</button><button type="button" data-go="ladder">Ladder</button><button type="button" data-go="menu">Main menu</button></nav>
+    <nav><button type="button" class="primary" data-go="match">Play again</button><button type="button" data-go="ladder">Career</button><button type="button" data-go="menu">Main menu</button></nav>
   </section>
 </div>
 

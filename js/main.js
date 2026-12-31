@@ -52,9 +52,13 @@ const view = { aspect: 1, sens: settings.sens };
 const thumbs = new Thumbs(); thumbs.hand = settings.hand;
 let touch = null;                    // true while playing with fingers, false with mouse and keys
 
+const UP = { play: 'menu', ai: 'play', learn: 'play', friend: 'play', rival: 'ai', ladder: 'ai', practice: 'learn' };   // where Back leads
+
 function go(cmd) {
   sound.unlock();
   if (cmd === 'match') { if (duel) rematch(); else if (foe === null) begin('match'); else meet(foe); }
+  else if (cmd === 'play' || cmd === 'learn') { if (ui.shown === 'friend') toMenu(); ui.panel(cmd); }
+  else if (cmd === 'ai') { ui.climb(settings.ladder, RIVALS.length); ui.panel('ai'); }
   else if (cmd === 'locker') openLocker();
   else if (cmd === 'lockerDone') { drawMe(); toMenu(); }
   else if (cmd === 'friend') openFriend();
@@ -70,7 +74,7 @@ function go(cmd) {
   else if (cmd === 'practice') ui.panel('practice');
   else if (cmd === 'startPractice') { practiceOpts = ui.practiceOptions(); begin('practice'); }
   else if (cmd === 'settings') { settingsFrom = ui.shown; ui.panel('settings'); }
-  else if (cmd === 'back') ui.panel(ui.shown === 'settings' ? settingsFrom : 'menu');
+  else if (cmd === 'back') { if (ui.shown === 'settings') ui.panel(settingsFrom); else go(UP[ui.shown] || 'menu'); }
   else if (cmd === 'pause') pause();
   else if (cmd === 'resume') resume();
   else if (cmd === 'restart') { if (!duel) begin(kind); }
@@ -80,7 +84,7 @@ function go(cmd) {
   else if (cmd === 'newsClose') { ui.news(null); markSeen(); }
   else if (cmd === 'menu') toMenu();
 }
-// ---------- Boss ladder ----------
+// ---------- Career: the boss ladder ----------
 const YOU = '#1f66c9', THEM = '#c8452f', pic = name => `./img/${name}.webp`;
 function openLadder() {
   toMenu(); drawMe();                                        // ready before the VS screen needs it
@@ -98,7 +102,7 @@ function ending(win) {
   const r = RIVALS[foe], next = RIVALS[foe + 1];
   if (!win) return { title: `${r.name} wins`, note: 'Have another go. Your place on the ladder is safe.', go: 'match', label: 'Try again', ladder: true };
   const fresh = foe >= settings.ladder; settings.ladder = Math.max(settings.ladder, foe + 1); save();
-  const won = fresh ? `You won ${prizes(foe)}. Put it on in Your player.` : '';
+  const won = fresh ? `You won ${prizes(foe)}. Put it on in Customize.` : '';
   if (!next) return { title: 'You are the champion', note: won || `You beat ${r.name} and finished the ladder.`, go: 'match', label: 'Play again', ladder: true };
   return { title: `You beat ${r.name}`, note: won, go: `boss${foe + 1}`, label: `Play ${next.name}`, ladder: true };
 }
@@ -265,7 +269,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.key === 'Escape') {
     e.preventDefault(); if (e.repeat) return;
     if (ui.newsOpen) go('newsClose');
-    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || ui.shown === 'practice' || ui.shown === 'rival' || ui.shown === 'ladder') go('back'); else if (ui.shown === 'locker') go('lockerDone'); else if (ui.shown === 'friend') go(document.getElementById('friendBack').dataset.go); else if (ui.shown === 'vs') ui.vsEnd();
+    else if (playing()) pause(); else if (ui.shown === 'paused') resume(); else if (ui.shown === 'settings' || UP[ui.shown] && ui.shown !== 'friend') go('back'); else if (ui.shown === 'locker') go('lockerDone'); else if (ui.shown === 'friend') go(document.getElementById('friendBack').dataset.go); else if (ui.shown === 'vs') ui.vsEnd();
     return;
   }
   if (ui.shown === 'vs' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); if (!e.repeat) ui.vsEnd(); return; }

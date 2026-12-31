@@ -67,7 +67,6 @@ fieldset input:checked + span { background: var(--ball); border-color: var(--bal
 .final { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; } .final b { font: 800 76px/1 var(--tight); font-variant-numeric: tabular-nums; } .final b + b { color: var(--soft); } .final b + b::before { content: ""; display: inline-block; width: 22px; height: 5px; margin-right: 16px; vertical-align: 24px; background: var(--line); }
 .setline { margin: -8px 0 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 30px; margin-bottom: 28px; } .stats div { display: flex; flex-direction: column-reverse; } .stats dt { font-size: 14px; color: #c3d1d8; } .stats dd { margin: 0; font: 700 26px/1.2 var(--tight); }
-#menu nav { grid-template-columns: 1fr 1fr; max-width: 440px; } #menu nav .primary { grid-column: 1 / -1; }
 #menu .quiet { margin-top: 22px; padding: 8px 0; border: 0; background: none; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ball); }
 #news { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 22, 33, .6); }
 #news .card { width: min(480px, 100%); max-height: 100%; overflow: auto; padding: 28px 30px 26px; border-radius: 12px; border: 1px solid var(--line); background: #0b1d2b; touch-action: pan-y; }
@@ -186,9 +185,9 @@ nav button:disabled { opacity: .6; cursor: default; }
 }
 @media (max-height: 480px) {
   #menu { width: min(620px, 100%); } h1 { font-size: 46px; margin-bottom: 14px; } h1 br { display: none; } h2 { font-size: 28px; margin-bottom: 10px; }
-  #menu nav { grid-template-columns: repeat(3, 1fr); max-width: none; } #paused nav { grid-template-columns: 1fr 1fr; max-width: none; } #paused { width: min(520px, 100%); }
+  #paused nav { grid-template-columns: 1fr 1fr; max-width: none; } #paused { width: min(520px, 100%); }
   .keys { margin-top: 16px; } #menu .quiet { margin-top: 8px; }
-  #practice, #rival { width: min(640px, 100%); } .levels { max-width: none; grid-template-columns: repeat(3, 1fr); } .levels button { padding-inline: 14px; align-content: start; }
+  #practice, #rival { width: min(640px, 100%); } #rival .levels { max-width: none; grid-template-columns: repeat(3, 1fr); } #rival .levels button { padding-inline: 14px; align-content: start; }
   #settings { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; } #settings h2 { margin-bottom: 8px; } #settings nav.line { grid-area: 1 / 2; justify-self: end; margin: 0; }
  fieldset { margin-bottom: 12px; } fieldset span { padding: 7px 13px; } nav.line { margin-top: 14px; }
   #board { width: 148px; } #board.sets { width: 172px; } #board .row { height: 34px; grid-template-columns: 20px 1fr 42px; } #board.sets .row { grid-template-columns: 20px 1fr 24px 42px; }

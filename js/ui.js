@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const PANELS = ['menu', 'rival', 'practice', 'ladder', 'settings', 'paused', 'friend', 'locker', 'waiting', 'over'];
+const PANELS = ['menu', 'play', 'ai', 'learn', 'rival', 'practice', 'ladder', 'settings', 'paused', 'friend', 'locker', 'waiting', 'over'];
 
 export class UI {
   constructor(on) {
@@ -18,7 +18,7 @@ export class UI {
     this.shown = id; $('#shade').dataset.panel = id || ''; $('#shade').hidden = !id || id === 'vs';
     for (const p of PANELS) $('#' + p).hidden = p !== id;
     document.body.classList.toggle('playing', !id);
-    $('#hud').hidden = id === 'menu' || id === 'rival' || id === 'ladder' || id === 'locker' || id === 'friend' || id === 'vs' || id === 'practice' || id === 'over';
+    $('#hud').hidden = !!id && !['settings', 'paused', 'waiting'].includes(id);
   }
   controls(touch, hand) {
     const c = document.body.classList; c.toggle('touch', !!touch); c.toggle('lefty', hand < 0);
@@ -56,13 +56,13 @@ export class UI {
     c.querySelector('h3').textContent = title; c.querySelector('p').textContent = text; c.querySelector('em').textContent = prog; $('#coachNext').textContent = next;
   }
   // The level played last stands out.
-  level(l) { for (const b of document.querySelectorAll('.levels button')) b.classList.toggle('primary', b.dataset.go === l); }
+  level(l) { for (const b of document.querySelectorAll('#rival .levels button')) b.classList.toggle('primary', b.dataset.go === l); }
   // state: 'setup', 'connecting', 'hosting' (with the code) or 'joining'. text is what is going on.
   friend(state, text = '', code = '', invited = false) {
     $('[data-go=friendHost]').classList.toggle('primary', !invited); $('[data-go=friendJoin]').classList.toggle('primary', invited);
     const f = $('#friend'); f.querySelector('.setup').hidden = state !== 'setup'; f.querySelector('.wait').hidden = state !== 'hosting';
     f.querySelector('.say').textContent = text; f.querySelector('.code').textContent = code; $('#friendBack').textContent = state === 'setup' ? 'Back' : 'Cancel';
-    $('#friendBack').dataset.go = state === 'setup' ? 'menu' : 'friend';
+    $('#friendBack').dataset.go = state === 'setup' ? 'play' : 'friend';
   }
   duel(on) { $('#restart').hidden = on; $('#paused [data-go=menu]').textContent = on ? 'Leave the match' : 'Main menu'; }
   waiting(name) { $('#waiting h2').textContent = `${name} paused`; }
@@ -88,6 +88,7 @@ export class UI {
   }
   // Names on the scoreboard and on the end screen.
   foe(name) { for (const e of document.querySelectorAll('.foe-name')) e.textContent = name; }
+  climb(n, of) { $('#climb').textContent = n >= of ? 'You beat every boss' : `Climb the boss ladder. ${n} of ${of} beaten`; }
   // The ladder: beaten rivals, the one to play now, and the ones still locked.
   ladder(rivals, beaten, pics) {
     $('#ladder p').textContent = beaten >= rivals.length ? 'You beat them all. Play anyone again.' : 'Beat a rival to unlock the next one.';

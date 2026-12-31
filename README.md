@@ -22,11 +22,11 @@ For GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (r
 
 A match is one set (Blitz), best of three (Classic) or best of five (Marathon). Sets go to 11, win by 2. After a winning shot a slow-motion replay plays. Skip it with the button or Space, or turn replays off in Settings.
 
-The boss ladder is five rivals in a row, each with their own style. Beating one unlocks the next, and the browser remembers how far you got.
+**Career** is the boss ladder: five rivals in a row, each with their own style. Beating one unlocks the next, and the browser remembers how far you got.
 
-**Your player** is where you choose a shirt, racket and hat. Looks never change how the game plays. Each boss you beat gives you their racket.
+**Customize** is where you choose a shirt, racket and hat. Looks never change how the game plays. Each boss you beat gives you their racket.
 
-**Play a friend** connects two devices directly with a five-letter code or a link. There are no accounts, no chat and no strangers. Pausing pauses both sides.
+**Play online** connects two devices directly with a five-letter code or a link. There are no accounts, no chat and no strangers. Pausing pauses both sides.
 
 On a phone or tablet without a mouse, one thumb walks with a joystick and the other drags the paddle and swipes. The sides swap with the paddle hand in Settings. It plays in both directions, but sideways shows more of the court.
 
