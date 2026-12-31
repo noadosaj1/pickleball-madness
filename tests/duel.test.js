@@ -4,6 +4,7 @@ import { mulberry } from '../js/vec.js';
 import { PHYS } from '../js/constants.js';
 import { Game } from '../js/game.js';
 import { Duel } from '../js/duel.js';
+import { Recorder, Replay } from '../js/replay.js';
 import { Follower } from './bot.js';
 
 // Two devices with a delayed line between them. delay and jitter in seconds, one way.
@@ -42,4 +43,33 @@ test('nonsense from the other device is ignored', () => {
   for (const m of [{ t: 'ready' }, { t: 's', p: [NaN, 1, 2] }, { t: 's' }, { t: 'hit', n: 1, p: 'x' }, { t: 'hit', n: 1, p: [1e9, 0, 0], v: [0, 0, 0], w: [0, 0, 0] }, { t: 'claim', n: 1, r: { winner: 'me' } }, { t: 'next', n: 9 }, { t: 'huh' }]) d.receive(m);
   for (let i = 0; i < 500; i++) g.step({ move: { x: 0, z: 0 }, target: { x: 0.3, y: 0.9 } });
   assert.equal(d.n, 1); assert.deepEqual(g.match.score, { player: 0, ai: 0 }); assert.ok(Number.isFinite(g.ball.p.x + g.ai.x));
+});
+test('both devices replay a winning shot, and the next point waits for the slower one', () => {
+  for (const delay of [0.02, 0.09]) {
+    const line = [], P = PHYS.dt, last = [0, 0]; let now = 0, shown = 0;
+    const sides = [0, 1].map(i => {
+      const s = { tape: new Recorder(), film: null, over: null, n: 0, cut: 0, slow: i ? 1 : 3 };
+      s.game = new Game((t, d) => { if (t === 'setup' && s.film) s.cut++; s.tape.event(t, d); if (t === 'matchEnd') s.over = d; }, mulberry(5 + i));
+      s.duel = new Duel(s.game, m => { last[i] = Math.max(last[i], now + delay); line.push({ at: last[i], to: 1 - i, m: JSON.stringify(m) }); }, { host: i === 0, sets: 1 });
+      s.duel.rtt = delay * 2; s.bot = new Follower(mulberry(45 + i), { timing: 0.05, angle: 0.3 }); s.duel.begin(); return s;
+    });
+    sides[0].duel.ready(); sides[1].duel.ready();
+    for (; now < 1500 && !(sides[0].over && sides[1].over); now += P) {
+      while (line.length && line[0].at <= now) { const [x] = line.splice(0, 1); sides[x.to].duel.receive(JSON.parse(x.m)); line.sort((a, b) => a.at - b.at); }
+      for (const s of sides) {
+        if (s.film) {                                       // the side with slow = 1 looks three times as long
+          s.film.advance(P * s.slow); assert.equal(sides[0].duel.n - sides[1].duel.n <= 1 && s.duel.n, s.n, 'nobody moves on during a replay');
+          if (s.film.done) { s.film = null; s.duel.watch(false); s.game.next(); }
+          continue;
+        }
+        s.game.step(s.bot.update(P, s.game)); s.tape.step(s.game);
+        if (s.tape.ready && s.game.phase === 'dead' && s.game.t > 1.3 && s.n !== s.duel.n) {
+          s.film = new Replay(s.tape); s.n = s.duel.n; s.duel.watch(true); shown++; const f = s.film.frames;
+          for (let k = 1; k < f.length; k++) assert.ok(Math.hypot(f[k].ball.p.x - f[k - 1].ball.p.x, f[k].ball.p.y - f[k - 1].ball.p.y, f[k].ball.p.z - f[k - 1].ball.p.z) < 0.14, 'the ball never jumps');
+          assert.equal(s.film.events.filter(e => e.type === 'bounce' && e.at <= s.tape.end).length, 2);
+        }
+      }
+    }
+    assert.ok(sides[0].over && sides[1].over && shown > 10 && shown % 2 === 0, `${shown} replays`); assert.equal(sides[0].cut + sides[1].cut, 0);
+  }
 });

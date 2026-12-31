@@ -46,16 +46,21 @@ export class Duel {
     this.game = game; this.send = send; this.host = host; this.sets = sets;
     this.remote = new Remote(); this.n = 0; this.tick = 0; this.rate = 1; this.rtt = 0.06;
     this.mine = this.theirs = false; this.settled = true; this.struck = null;
+    this.busy = this.held = 0;                              // the point whose replay we are, or the friend is, still watching
   }
   // Sets the match up and waits. Play starts once both sides have called ready().
-  begin() { this.n = 0; this.mine = this.theirs = false; this.settled = true; this.game.startDuel(this, this.host ? 'player' : 'ai', this.sets); }
+  begin() { this.n = this.busy = this.held = 0; this.mine = this.theirs = false; this.settled = true; this.game.startDuel(this, this.host ? 'player' : 'ai', this.sets); }
   ready() { this.mine = true; this.send({ t: 'ready' }); this.start(); }
   get waiting() { return this.game.phase === 'wait'; }
   start() { if (this.host && this.mine && this.theirs && this.waiting) { this.advance(); } }
 
   // The host moves both devices on: to the next point, or to the end of the match.
-  advance() { this.send({ t: 'next', n: this.n + 1 }); this.go(this.n + 1); }
+  advance() { if (this.watching) return; this.send({ t: 'next', n: this.n + 1 }); this.go(this.n + 1); }
   go(n) { this.n = n; this.settled = false; this.struck = null; this.rate = 1; if (this.waiting) this.game.beginPoint(true); else this.game.next(true); }
+
+  // A replay runs on each device by itself. The next point waits until both have seen it.
+  watch(on) { this.busy = on ? this.n : 0; this.send({ t: 'watch', n: this.n, on }); }
+  get watching() { return !!this.n && (this.busy === this.n || this.held === this.n); }
 
   // --- Called by the game ---
   hit(d) { this.struck = d; }
@@ -92,6 +97,7 @@ export class Duel {
     if (m.t === 'next' && !this.host && Number.isInteger(m.n)) { this.go(m.n); return; }
     if (m.n !== this.n || !g.match) return;
     if (m.t === 'hit') this.theirHit(m);
+    else if (m.t === 'watch') this.held = m.on ? this.n : 0;
     else if (m.t === 'claim' && this.host && good(m.r)) this.settle(clean(m.r));
     else if (m.t === 'point' && !this.host && good(m.r) && !this.settled) {
       this.settled = true; Object.assign(g.match, m.m); g.settle(clean(m.r), String(m.o));

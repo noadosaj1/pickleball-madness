@@ -20,7 +20,7 @@ For GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (r
 | Mouse | Moves the paddle, and moving it is the swing |
 | Esc | Pause |
 
-A match is one set (Blitz), best of three (Classic) or best of five (Marathon). Sets go to 11, win by 2. After a winning shot a slow-motion replay plays. Skip it with the button or Space, or turn replays off in Settings.
+A match is one set (Blitz), best of three (Classic) or best of five (Marathon). Sets go to 11, win by 2. After a winning shot a slow-motion replay plays. Skip it with the button or Space, or turn replays off in Settings. Playing a friend, both of you see it, and the next point waits until you are both done.
 
 **Career** is ten bosses in a row, each with their own style. Beating one unlocks the next, and the browser remembers who you beat.
 

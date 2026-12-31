@@ -1,6 +1,9 @@
 // What players read in the "What's new" popup. For each update that players can notice,
 // add one entry at the top with the next id. The popup shows once per new id.
 export const NEWS = [
+  { id: 14, date: '31 December 2026', items: [
+    ['Replays with friends', 'Winning shots now play again in slow motion in online matches too. Skip it, or turn it off in Settings.'],
+  ] },
   { id: 13, date: '31 December 2026', items: [
     ['Ten bosses in Career', 'Meet Skye, Rico, Flash, Frost and Titan. Everyone you beat before stays beaten.'],
     ['Make your player yours', 'Hair, beards, glasses, hats, shorts, shoes and more in Customize. Or tap Surprise me.'],

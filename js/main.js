@@ -179,7 +179,7 @@ function onLink(type, d) {
   else if (type === 'trying') ui.friend('joining', `Nobody is waiting with the code ${link.code} yet. Check the letters, or ask your friend to open their game. Still trying…`);
   else if (type === 'failed') {
     openFriend(d === 'blocked' ? 'Could not connect. One of your networks may be blocking direct connections. Try another Wi-Fi or mobile data.' : 'Could not reach the connection service. Check your internet and try again.');
-  } else if (type === 'open') link.send({ t: 'hello', v: NET, name: settings.name || 'Player', hand: settings.hand, sets: LENGTHS[settings.length], look: settings.outfit });
+  } else if (type === 'open') link.send({ t: 'hello', v: NET, name: settings.name || 'Player', hand: settings.hand, sets: LENGTHS[settings.length], look: settings.outfit, film: settings.replay });
   else if (type === 'lost') friendLeft();
   else if (type === 'message') onFriend(d);
 }
@@ -194,11 +194,12 @@ function onFriend(m) {
   if (m.t === 'hello') {
     if (friend) return;
     if (m.v !== NET) { openFriend('You and your friend have different versions of the game. Reload the page on both devices.'); return; }
-    friend = { name: tidyName(m.name) || 'Player', hand: m.hand === -1 ? -1 : 1, outfit: m.look ? tidyOutfit(m.look) : null };
+    friend = { name: tidyName(m.name) || 'Player', hand: m.hand === -1 ? -1 : 1, outfit: m.look ? tidyOutfit(m.look) : null, film: m.film === true };
     pal.fig.dress(friend.outfit ? lookOf(friend.outfit) : FRIEND_LOOK); friend.pic = friend.outfit ? drawOf(friend.outfit, friend.hand, THEM) : pic('friend');
     const sets = link.isHost ? LENGTHS[settings.length] : Object.values(LENGTHS).includes(m.sets) ? m.sets : 1, l = link;
     duel = new Duel(game, x => l.send(x), { host: !!link.isHost, sets }); meetFriend();
   } else if (!duel) return;
+  else if (m.t === 'film') friend.film = m.on === true;
   else if (m.t === 'pause') { theyPaused = link.quiet = true; if (playing()) { ui.waiting(friend.name); ui.panel('waiting'); letGo(); } }
   else if (m.t === 'resume') { theyPaused = link.quiet = false; if (ui.shown === 'waiting') goOn(); }
   else if (m.t === 'again') { if (!again) again = { me: false }; again.they = true; if (again.me) meetFriend(); else if (ui.shown === 'over') ui.rematch('Rematch', `${friend.name} wants a rematch.`, false); }
@@ -239,14 +240,18 @@ function begin(k) {
 // The game stands still during a replay and goes on with the next point after it.
 function startReplay() {
   replay = new Replay(tape); taped = 0; ballView.clear(); ballView.wipe(); ui.replay(true);
-  const s = replay.at(0); body.update(s.player, settings.hand, 1, s.ball.p); rival.update(s.ai, 1, false, s.ball.p);
+  const s = replay.at(0); body.update(s.player, settings.hand, 1, s.ball.p); if (duel) { pal.update(s.ai, friend.hand, 1, s.ball.p); duel.watch(true); } else rival.update(s.ai, 1, false, s.ball.p);
   body.visible = true; me.visible = false; zoom();
 }
 function closeReplay() {
   tape.clear(); if (!replay) return;
   replay = null; zoom(); body.visible = false; me.visible = true; ballView.clear(); ballView.wipe(); ui.replay(false);
 }
-function endReplay() { closeReplay(); letGo(); mouse.jump = true; acc = 0; game.next(); }
+function endReplay() {
+  closeReplay(); letGo(); mouse.jump = true; acc = 0;
+  if (duel) { duel.watch(false); if (duel.watching) ui.call(`Waiting for ${friend.name}`, 'Still watching the replay', '', 6); }
+  game.next();
+}
 function pause() {
   if (!playing()) return;
   ui.panel('paused'); letGo();
@@ -316,12 +321,14 @@ ui.bindSettings(settings, what => {
   if (what === 'volume') sound.setVolume(settings.volume);
   if (what === 'volumeDone') { sound.unlock(); sound.paddle(14, 0, 0, 0, false); }
   if (what === 'hand') { game.setHand(settings.hand); thumbs.hand = settings.hand; ui.controls(touch, settings.hand); }
+  if (what === 'replay' && duel) link.send({ t: 'film', on: settings.replay });
   save();
 });
 
 // ---------- Game events ----------
 const called = s => s === 'player' ? 'you' : duel ? friend.name : foe === null ? 'rival' : RIVALS[foe].name;
 function onEvent(type, d) {
+  if (replay && (type === 'setup' || type === 'matchEnd')) { closeReplay(); letGo(); mouse.jump = true; }      // a friend's device has moved on
   if (kind === 'match') tape.event(type, d);
   effects(type, d);
   if (type === 'hit') {
@@ -427,7 +434,7 @@ function simulate(dt) {
     game.step(input);
     if (kind === 'match') {
       tape.step(game);
-      if (tape.ready && !duel && settings.replay && game.phase === 'dead' && game.t > 1.3) { startReplay(); return; }
+      if (tape.ready && settings.replay && (!duel || friend.film) && game.phase === 'dead' && game.t > 1.3) { startReplay(); return; }
     }
     if (++trailTick % 3 === 0 && (game.phase === 'rally' || game.phase === 'dead')) ballView.record(game.ball.p);
     if (!playing()) break;
@@ -484,7 +491,8 @@ function frame(now) {
   if (world.landing.visible) {                              // the outer ring closes in as the ball comes down
     world.landing.position.set(ld.x, 0.008, ld.z); world.landing.children[1].scale.setScalar(1 + 1.4 * clamp(ld.at - game.clock, 0, 1));
   }
-  if (duel && kind && ui.shown !== 'paused' && ui.shown !== 'waiting') pal.update(game.ai, friend.hand, dt, game.ballOn ? game.ball.p : camera.position);
+  if (duel && replay) { if (sdt) pal.update(was.ai, friend.hand, sdt, was.ball.p); }
+  else if (duel && kind && ui.shown !== 'paused' && ui.shown !== 'waiting') pal.update(game.ai, friend.hand, dt, game.ballOn ? game.ball.p : camera.position);
   world.net.update(dt);
   if (replay) ballView.update(was.ball, true, camera, sdt);
   else ballView.update(game.ball, game.ballOn, camera, playing() && !(resumeIn > 0) ? dt : 0);

@@ -1,4 +1,4 @@
-import { PHYS } from './constants.js';
+import { BALL, PHYS } from './constants.js';
 import { clamp, copy, lerp, lerpV, smooth } from './vec.js';
 
 // Slow-motion replay of a winning shot. No browser code: Recorder remembers the last
@@ -9,7 +9,7 @@ const LONGEST = 4.8;                 // a replay never takes longer than this
 
 export class Recorder {
   constructor() { this.clear(); }
-  clear() { this.frames = []; this.events = []; this.hit = this.end = -1; this.by = null; }
+  clear() { this.frames = []; this.events = []; this.hit = this.end = -1; this.by = null; this.won = false; }
   // Everything the game reports passes through here, before the step that caused it is added.
   event(type, d) {
     if (type === 'setup') { this.clear(); return; }
@@ -17,9 +17,11 @@ export class Recorder {
       if (type === 'hit' && !d.again) {                       // only the last shot matters
         this.frames = this.frames.slice(-Math.round(LEAD / PHYS.dt)); this.events = [];
         this.hit = this.frames.length; this.by = d.who;
-      } else if (type === 'result') { this.end = d.code === 'double-bounce' && this.hit >= 0 ? this.frames.length : -2; return; }
+      } else if (type === 'result') { this.won = d.code === 'double-bounce' && this.hit >= 0; if (!this.won) { this.end = -2; return; } }
     }
     if (['hit', 'bounce', 'net', 'cord'].includes(type)) this.events.push({ at: this.frames.length, type, d });
+    // It ends with the second bounce. Over a line the news of that can come a little before or after it.
+    if (this.won && this.end < 0) { const b = this.events.filter(e => e.type === 'bounce')[1]; if (b) this.end = b.at; }
   }
   step(g) {
     if (this.end === -2 || (this.end >= 0 && this.frames.length > this.end + TAIL / PHYS.dt)) return;
@@ -34,9 +36,16 @@ export class Recorder {
 const mixPose = (a, b, t) => ({ p: lerpV(a.p, b.p, t), n: lerpV(a.n, b.n, t), u: lerpV(a.u, b.u, t), w: lerpV(a.w, b.w, t), v: a.v, roll: a.roll });
 const mixBody = (a, b, t) => ({ x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), vx: a.vx, vz: a.vz, pose: mixPose(a.pose, b.pose, t) });
 
+// A friend's hit moves the ball to where it was on their screen. Here it drifts there on the way to the hit instead.
+function mend(frames, hit) {
+  const a = frames[hit - 1], b = frames[hit]; if (!a || !b) return frames;
+  const x = b.ball.p.x - a.ball.p.x, y = b.ball.p.y - a.ball.p.y, z = b.ball.p.z - a.ball.p.z; if (Math.hypot(x, y, z) < 0.1) return frames;
+  return frames.map((f, i) => { if (i >= hit) return f; const k = smooth(0, hit, i + 1), p = f.ball.p; return { ...f, ball: { ...f.ball, p: { x: p.x + x * k, y: Math.max(BALL.r, p.y + y * k), z: p.z + z * k } } }; });
+}
+
 export class Replay {
   constructor(rec) {
-    this.frames = rec.frames; this.events = rec.events; this.by = rec.by;
+    this.frames = mend(rec.frames.slice(0, Math.round(rec.end + TAIL / PHYS.dt) + 2), rec.hit); this.events = rec.events; this.by = rec.by;
     this.hit = rec.hit * PHYS.dt; this.end = rec.end * PHYS.dt; this.stop = (this.frames.length - 1) * PHYS.dt;
     this.t = 0; this.next = 0; this.k = 1;
     let secs = 0; for (let t = 0; t < this.stop; t += PHYS.dt) secs += PHYS.dt / this.speed(t);
