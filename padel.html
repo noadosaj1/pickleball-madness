@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d2233">
+<title>Padel test court</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23d9ee2f'/%3E%3Cpath d='M5 7c9 4 9 14 0 18M27 7c-9 4-9 14 0 18' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="modulepreload" href="./lib/three.core.js">
+<link rel="stylesheet" href="./css/style.css">
+<link rel="stylesheet" href="./css/padel.css">
+</head>
+<body>
+<canvas id="view" aria-label="Padel court"></canvas>
+
+<div id="hud">
+  <div id="drill"><div><b id="s-in">0/0</b><span>In</span></div><div><b id="s-row">0</b><span>In a row</span></div><div><b id="s-walls">0</b><span>Off a wall</span></div></div>
+  <button id="pauseBtn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  <div id="call" role="status" aria-live="polite"><strong></strong><span></span></div>
+  <div id="hint"></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="swipe" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20V5M6 11l6-6 6 6"/></svg></div>
+  <div id="step" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34"><path fill="currentColor" d="M12 3l8 11h-5v7H9v-7H4z"/></svg></div>
+  <button id="turn" type="button">Turn</button>
+</div>
+
+<div id="shade">
+  <section id="setup" class="panel">
+    <h2 id="title">Padel test court</h2>
+    <div class="cols">
+      <fieldset><legend>Ball</legend>
+        <label><input type="radio" name="ball" value="back"><span>Back glass</span></label>
+        <label><input type="radio" name="ball" value="side"><span>Side glass</span></label>
+        <label><input type="radio" name="ball" value="fence"><span>Fence</span></label>
+        <label><input type="radio" name="ball" value="open"><span>No wall</span></label>
+        <label><input type="radio" name="ball" value="mix"><span>Mixed</span></label>
+      </fieldset>
+      <fieldset><legend>Speed</legend>
+        <label><input type="radio" name="pace" value="0.85"><span>Slow</span></label>
+        <label><input type="radio" name="pace" value="1"><span>Medium</span></label>
+        <label><input type="radio" name="pace" value="1.2"><span>Fast</span></label>
+      </fieldset>
+      <fieldset><legend>Looking behind you</legend>
+        <label><input type="radio" name="camera" value="auto"><span>Turns by itself</span></label>
+        <label><input type="radio" name="camera" value="hand"><span>I turn it</span></label>
+      </fieldset>
+      <fieldset><legend>Racket hand</legend>
+        <label><input type="radio" name="hand" value="-1"><span>Left</span></label>
+        <label><input type="radio" name="hand" value="1"><span>Right</span></label>
+      </fieldset>
+    </div>
+    <p class="how">Walk where the white arrow points. Let the ball bounce and come off the wall, then swipe up to hit it. <span class="byhand">Tap Turn, or press Space, to look behind you.</span></p>
+    <nav class="line"><button type="button" class="primary" id="go">Start</button><a href="./index.html">Back to pickleball</a></nav>
+  </section>
+</div>
+
+<div id="boot">Setting up the court…</div>
+<noscript>The padel test court needs JavaScript.</noscript>
+<script type="module" src="./js/padel/main.js"></script>
+</body>
+</html>

@@ -7,16 +7,17 @@ const REACH = R + PADDLE.thick / 2;   // ball centre to paddle mid-plane at cont
 export const makeBall = () => ({ p: V(0, 1, 0), v: V(), w: V() });
 
 // Gravity + quadratic air drag + Magnus lift from spin.
-export function accel(v, w) {
+// Padel flies its own ball through the same air: air is its { g, drag, lift }, r its radius.
+export function accel(v, w, air = PHYS, r = R) {
   const s = len(v);
-  const a = V(-PHYS.drag * s * v.x, -PHYS.g - PHYS.drag * s * v.y, -PHYS.drag * s * v.z);
+  const a = V(-air.drag * s * v.x, -air.g - air.drag * s * v.y, -air.drag * s * v.z);
   const ws = len(w);
   if (s > 0.1 && ws > 0.1) {
     const c = cross(w, v), cl = len(c);
     if (cl > 1e-6) {
-      const S = R * ws / s;
+      const S = r * ws / s;
       const Cl = Math.min(0.6 * S, 0.27);
-      const k = PHYS.lift * Cl * s * s / (ws * s);     // keeps |a| proportional to sin(angle)
+      const k = air.lift * Cl * s * s / (ws * s);     // keeps |a| proportional to sin(angle)
       a.x += c.x * k; a.y += c.y * k; a.z += c.z * k;
     }
   }
@@ -25,8 +26,8 @@ export function accel(v, w) {
 
 // Impulse between the ball (a hollow sphere) and a surface moving at vs.
 // n points from the surface to the ball. Returns the approach speed, or 0.
-export function collide(b, n, vs, e, mu) {
-  const rc = mul(n, -R);
+export function collide(b, n, vs, e, mu, r = R) {
+  const rc = mul(n, -r);
   const u = add(sub(b.v, vs), cross(b.w, rc));
   const un = dot(u, n);
   if (un >= 0) return 0;
@@ -37,7 +38,7 @@ export function collide(b, n, vs, e, mu) {
     // Friction either slips (Coulomb limit) or grips until the contact rolls.
     const j = mul(ut, -Math.min(mu * jn, 0.4 * utl) / utl);
     b.v = add(b.v, j);
-    b.w = mad(b.w, cross(rc, j), 1.5 / (R * R));
+    b.w = mad(b.w, cross(rc, j), 1.5 / (r * r));
   }
   return -un;
 }

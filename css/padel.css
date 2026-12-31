@@ -1,0 +1,18 @@
+/* The padel test court. Everything shared with the pickleball game is in style.css. */
+#setup { width: min(720px, 100%); } #setup h2 { margin-bottom: 18px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 32px; } .cols fieldset { align-content: flex-start; }
+.how { max-width: 60ch; color: #d2dee3; } body:not(.manual) .byhand { display: none; }
+#setup nav.line { margin-top: 20px; max-width: none; align-items: center; } #setup nav button { min-width: 150px; text-align: center; }
+nav.line a { padding: 14px 16px; color: var(--text); font-weight: 600; text-decoration-color: var(--ball); text-underline-offset: 4px; }
+body:not(.playing) #drill, body:not(.playing) #turn { visibility: hidden; }
+#turn { display: none; position: absolute; right: max(47px, env(safe-area-inset-right)); bottom: calc(max(26px, env(safe-area-inset-bottom)) + 122px); width: 78px; height: 78px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .5); background: var(--panel); font-weight: 600; pointer-events: auto; touch-action: none; }
+.manual #turn { display: block; } .manual #turn.now { border-color: #ffb03a; color: #ffb03a; } .manual #turn.on { background: var(--ball); color: var(--ink); border-color: var(--ball); }
+.lefty #turn { right: auto; left: max(47px, env(safe-area-inset-left)); }
+@media (max-width: 600px) { .cols { grid-template-columns: 1fr; } }
+@media (max-height: 480px) { #setup h2 { margin-bottom: 6px; } .how { font-size: 15px; line-height: 1.35; } #setup nav.line { margin-top: 8px; } .cols legend { margin-bottom: 4px; } .cols fieldset { margin-bottom: 8px; } .cols fieldset span { padding: 5px 12px; } #turn { width: 66px; height: 66px; right: max(53px, env(safe-area-inset-right)); } .lefty #turn { left: max(53px, env(safe-area-inset-left)); } }
+/* Which way to walk for the next ball: above the joystick, or at the bottom of the screen with a keyboard */
+#step { position: absolute; left: 50%; bottom: 40px; width: 34px; height: 34px; margin-left: -17px; color: #fff; opacity: 0; transition: opacity .15s; filter: drop-shadow(0 0 4px rgba(6, 16, 26, .9)); }
+#step.on { opacity: 1; } .touch #step { transition: none; }
+.playing #hint { max-width: calc(100vw - 480px); }
+@media (max-width: 600px) { .playing #hint { max-width: calc(100vw - 40px); } }
+@media (max-width: 1000px) and (min-height: 481px) { .playing #hint { top: calc(max(18px, env(safe-area-inset-top)) + 90px); max-width: calc(100vw - 40px); } }

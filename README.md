@@ -30,6 +30,8 @@ A match is one set (Blitz), best of three (Classic) or best of five (Marathon). 
 
 On a phone or tablet without a mouse, one thumb walks with a joystick and the other drags the paddle and swipes. The sides swap with the paddle hand in Settings. It plays in both directions, but sideways shows more of the court.
 
+**Padel test court** (`padel.html`, under Play) is the first step of a second sport: a ball machine on a glass court, to get the walls right. It has its own ball, court and bounces. There is no rival and no score yet.
+
 ## How a swing works
 
 Any quick swipe is a swing. No clicks.
@@ -63,6 +65,7 @@ The game helps with what a flat screen hides: a racket that points near the inco
 - `js/game.js`: the simulation, with no browser code
 - `js/world.js`, `js/actors.js`, `js/audio.js`, `js/ui.js`, `js/tutorial.js`, `js/main.js`: graphics, sound, menus and input
 - `js/news.js`: the "What's new" popup. Add an entry here with every update players can notice
+- `js/padel/`: the padel test court. `court.js` has the sizes, `physics.js` the turf, glass, fence and net, `game.js` the ball machine and the hitting, `look.js` the turning view, `world.js` the court and racket, `main.js` the page. Flight, spin, swipes and touch controls are shared with pickleball
 - `lib/`: Three.js r188 (MIT), PeerJS 1.5.5 (MIT)
 
 ## Tests
